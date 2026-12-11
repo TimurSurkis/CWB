@@ -1,0 +1,5 @@
+{
+  "stopWords": ["kurwa", "chuj", "pierdolić"],
+  "blockedDomains": [],
+  "shorteners": ["bit.ly", "tinyurl.com", "t.co", "goo.gl", "tiny.cc", "is.gd", "ow.ly", "cutt.ly", "rebrand.ly", "rb.gy", "shorturl.at"]
+}

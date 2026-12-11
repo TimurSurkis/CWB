@@ -1,0 +1,111 @@
+import { setTimeout as wait } from 'node:timers/promises';
+import pg from 'pg';
+import { dailyMailLimit } from '../lib/local-limits.mjs';
+import { pl } from '../lib/pl.js';
+
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
+const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const controller = new AbortController();
+process.once('SIGTERM', () => controller.abort());
+process.once('SIGINT', () => controller.abort());
+
+async function tick() {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(2661011, 3)');
+    await client.query(`
+      UPDATE mail_jobs j SET details = '{}'::jsonb, finished_at = coalesce(j.finished_at, clock_timestamp())
+      FROM email_links l JOIN applications a ON a.id = l.application_id
+      WHERE j.link_id = l.id AND a.status = 'draft' AND a.draft_expires_at <= now()
+    `);
+    await client.query(`
+      WITH drafts AS (
+        DELETE FROM applications WHERE status = 'draft' AND draft_expires_at <= now()
+        RETURNING venue_id
+      )
+      DELETE FROM venues WHERE id IN (SELECT venue_id FROM drafts)
+    `);
+    await client.query(`
+      WITH expired AS MATERIALIZED (
+        SELECT id, venue_id, event_id FROM applications WHERE status = 'pending' AND ends_at <= clock_timestamp()
+      ), closed AS (
+        UPDATE applications a SET status = 'expired', closed_at = clock_timestamp(),
+          venue_id = NULL, content = NULL, starts_at = NULL, ends_at = NULL
+        FROM expired x WHERE x.id = a.id RETURNING a.id, x.venue_id, x.event_id
+      ), decision AS (
+        INSERT INTO moderation_decisions (application_id, actor, outcome, reason)
+        SELECT id, 'system', 'expired', $1::text FROM closed
+        RETURNING application_id, reason
+      ), mail AS (
+        INSERT INTO mail_jobs (recipient, kind, details)
+        SELECT p.email, 'expired', jsonb_build_object('applicationId', x.id, 'reason', d.reason)
+        FROM closed x JOIN decision d ON d.application_id = x.id
+        JOIN events e ON e.id = x.event_id JOIN publishers p ON p.id = e.publisher_id
+      )
+      DELETE FROM venues WHERE id IN (SELECT venue_id FROM closed)
+    `, [pl.moderation.expired]);
+    await client.query(`
+      UPDATE mail_jobs j SET details = details - 'token', finished_at = coalesce(j.finished_at, clock_timestamp())
+      FROM email_links l JOIN applications a ON a.id = l.application_id
+      WHERE j.link_id = l.id AND j.details ? 'token' AND (
+        l.revoked_at IS NOT NULL OR l.used_at IS NOT NULL OR
+        l.activated_at + interval '1 hour' <= clock_timestamp() OR
+        (l.purpose = 'confirm' AND a.status <> 'draft') OR
+        (l.purpose = 'manage' AND a.status NOT IN ('pending', 'published')) OR
+        (j.finished_at IS NULL AND j.created_at <= clock_timestamp() - interval '24 hours')
+      )
+    `);
+    await client.query(`
+      WITH selected AS (
+        SELECT id FROM mail_jobs WHERE finished_at IS NULL
+        ORDER BY (kind NOT IN ('confirm', 'manage')) DESC, created_at, id
+        LIMIT (
+          SELECT greatest($1::bigint - count(*), 0) FROM mail_jobs WHERE sent_at > clock_timestamp() - interval '24 hours'
+        )
+      ), delivered AS (
+        UPDATE mail_jobs j SET finished_at = statement_timestamp(), sent_at = statement_timestamp()
+        FROM selected s WHERE s.id = j.id RETURNING j.link_id, j.sent_at
+      )
+      UPDATE email_links l SET activated_at = d.sent_at
+      FROM delivered d WHERE l.id = d.link_id
+    `, [dailyMailLimit]);
+    await client.query('DELETE FROM publisher_sessions WHERE expires_at <= clock_timestamp()');
+    await client.query("DELETE FROM mail_jobs WHERE finished_at < now() - interval '7 days'");
+    await client.query(`
+      DELETE FROM email_links l WHERE NOT EXISTS (SELECT FROM mail_jobs j WHERE j.link_id = l.id)
+    `);
+    await client.query(`
+      WITH old AS (
+        DELETE FROM applications
+        WHERE status IN ('rejected', 'withdrawn', 'expired') AND closed_at <= now() - interval '90 days'
+        RETURNING event_id
+      )
+      DELETE FROM events WHERE id IN (SELECT event_id FROM old) AND published_version_id IS NULL
+    `);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+console.log('Local mailbox and expiration worker started');
+try {
+  while (!controller.signal.aborted) {
+    try {
+      await tick();
+    } catch (error) {
+      console.error('Local worker tick failed', error);
+    }
+    try {
+      await wait(2000, undefined, { signal: controller.signal });
+    } catch (error) {
+      if (error.name !== 'AbortError') throw error;
+    }
+  }
+} finally {
+  await db.end();
+}
