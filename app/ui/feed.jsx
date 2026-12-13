@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { categories } from '../../lib/presentation';
 import { pl } from '../../lib/pl';
 import AppHead from './app-head';
@@ -17,15 +17,25 @@ const tabs = [
   ['week', pl.feed.week],
 ];
 
-export default function Feed({ events }) {
-  const [tab, setTab] = useState('all');
-  const [filters, setFilters] = useState([]);
+export default function Feed({ events, initial }) {
+  const [tab, setTab] = useState(initial.tab);
+  const [filters, setFilters] = useState(initial.filters);
   const [chipsOpen, setChipsOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const [view, setView] = useState('list');
+  const [searchOpen, setSearchOpen] = useState(Boolean(initial.query));
+  const [query, setQuery] = useState(initial.query);
+  const [view, setView] = useState(initial.view);
   const [now] = useState(() => new Date());
   const saved = useSaved();
+
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (tab !== 'all') params.set('tab', tab);
+    if (filters.length) params.set('f', filters.join(','));
+    if (query.trim()) params.set('q', query.trim());
+    if (view === 'map') params.set('view', 'map');
+    const search = params.toString();
+    history.replaceState(history.state, '', `${location.pathname}${search ? `?${search}` : ''}`);
+  }, [tab, filters, query, view]);
 
   const visible = events.filter(event =>
     matchesTab(event, tab, now) && matchesFilters(event, filters, query));

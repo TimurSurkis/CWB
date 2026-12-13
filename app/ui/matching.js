@@ -1,4 +1,4 @@
-import { dayDistance, dayKey } from '../../lib/presentation';
+import { dayKey } from '../../lib/presentation';
 
 function addDays(key, days) {
   const [year, month, day] = key.split('-').map(Number);
@@ -17,14 +17,15 @@ export function normalize(value) {
 
 export function matchesTab(event, tab, now) {
   if (tab === 'all') return true;
-  const key = dayKey(new Date(event.startsAt));
+  const start = dayKey(new Date(event.startsAt));
+  const end = dayKey(new Date(new Date(event.endsAt).getTime() - 1));
   const today = dayKey(now);
-  if (tab === 'today') return dayDistance(key, today) === 0;
-  if (tab === 'weekend') return weekendDays(today).has(key);
-  if (tab === 'week') {
-    const distance = dayDistance(key, today);
-    return distance >= 0 && distance <= 7;
+  if (tab === 'today') return start <= today && end >= today;
+  if (tab === 'weekend') {
+    const days = [...weekendDays(today)].sort();
+    return start <= days[days.length - 1] && end >= days[0];
   }
+  if (tab === 'week') return start <= addDays(today, 7) && end >= today;
   return true;
 }
 
