@@ -1,3 +1,7 @@
+## Правила работы
+
+- Нельзя делать коммиты и пуши без разрешения.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
