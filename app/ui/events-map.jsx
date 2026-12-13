@@ -3,6 +3,27 @@
 import { useEffect, useRef, useState } from 'react';
 
 const center = [20.6286, 50.8661];
+const groupRadius = 50;
+
+function metersBetween(a, b) {
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLng = (b.lng - a.lng) * rad;
+  const lat = (a.lat + b.lat) / 2 * rad;
+  const x = dLng * Math.cos(lat);
+  return Math.hypot(x, dLat) * 6371000;
+}
+
+function groupPoints(events) {
+  const groups = [];
+  for (const event of events) {
+    if (event.lng === null || event.lat === null) continue;
+    const group = groups.find(item => metersBetween(item, event) <= groupRadius);
+    if (group) group.events.push(event);
+    else groups.push({ lng: event.lng, lat: event.lat, events: [event] });
+  }
+  return groups;
+}
 
 export default function EventsMap({ events }) {
   const container = useRef(null);
@@ -16,29 +37,39 @@ export default function EventsMap({ events }) {
     if (!state) return;
     state.markers.forEach(marker => marker.remove());
     state.markers = [];
-    const points = items.current.filter(event => event.lng !== null && event.lat !== null);
-    for (const event of points) {
+    const groups = groupPoints(items.current);
+    for (const group of groups) {
       const pin = document.createElement('span');
       pin.className = 'map-pin';
+      if (group.events.length > 1) {
+        pin.classList.add('map-pin--group');
+        pin.textContent = String(group.events.length);
+        pin.setAttribute('aria-label', `Wydarzenia w tym miejscu: ${group.events.length}`);
+      }
       const marker = new state.Marker({ element: pin })
-        .setLngLat([event.lng, event.lat])
+        .setLngLat([group.lng, group.lat])
         .addTo(state.map);
       const card = document.createElement('div');
       card.className = 'map-popup';
-      const when = document.createElement('span');
-      when.textContent = event.timeLabel;
-      const link = document.createElement('a');
-      link.href = `/wydarzenia/${event.id}`;
-      link.textContent = event.title;
-      card.append(when, link);
+      for (const event of group.events) {
+        const entry = document.createElement('div');
+        entry.className = 'map-popup__item';
+        const when = document.createElement('span');
+        when.textContent = event.timeLabel;
+        const link = document.createElement('a');
+        link.href = `/wydarzenia/${event.id}`;
+        link.textContent = event.title;
+        entry.append(when, link);
+        card.append(entry);
+      }
       marker.setPopup(new state.Popup({ offset: 20, closeButton: false }).setDOMContent(card));
       state.markers.push(marker);
     }
-    if (points.length === 1) {
-      state.map.easeTo({ center: [points[0].lng, points[0].lat], zoom: 14 });
-    } else if (points.length > 1) {
+    if (groups.length === 1) {
+      state.map.easeTo({ center: [groups[0].lng, groups[0].lat], zoom: 14 });
+    } else if (groups.length > 1) {
       const bounds = new state.LngLatBounds();
-      for (const point of points) bounds.extend([point.lng, point.lat]);
+      for (const group of groups) bounds.extend([group.lng, group.lat]);
       state.map.fitBounds(bounds, { padding: 56, maxZoom: 15 });
     }
   }
