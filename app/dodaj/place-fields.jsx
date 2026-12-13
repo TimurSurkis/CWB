@@ -2,8 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { pl } from '../../lib/pl';
+import { CheckIcon, MapPinIcon, SearchIcon } from '../ui/icons';
 import PlaceMap from './place-map';
 import { Feedback } from '../forms';
+
+const addressLabel = row => [row.street, row.house, row.postal].filter(Boolean).join(' ');
 
 function useSuggestions(params) {
   const [result, setResult] = useState(null);
@@ -20,20 +23,30 @@ function useSuggestions(params) {
         if (!controller.signal.aborted) setResult({ params, error: true });
       }
     }, 250);
-    return () => { clearTimeout(timer); controller.abort(); };
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
   }, [params]);
   return params && result?.params === params ? result : null;
 }
 
-const addressLabel = row => [row.street, row.house, row.postal].filter(Boolean).join(' ');
-
 function AddressResults({ result, onSelect }) {
   if (!result) return null;
-  if (result.error) return <p role="status">{pl.form.addressError}</p>;
-  if (!result.rows.length) return <p role="status">{pl.form.noMatches}</p>;
-  return <ul className="suggestions">{result.rows.map(row => (
-    <li key={row.id}><button type="button" className="secondary" onClick={() => onSelect(row)}>{addressLabel(row)}</button></li>
-  ))}</ul>;
+  if (result.error) return <p className="hint" role="status">{pl.form.addressError}</p>;
+  if (!result.rows.length) return <p className="hint" role="status">{pl.form.noMatches}</p>;
+  return (
+    <ul className="address-list">
+      {result.rows.map(row => (
+        <li key={row.id}>
+          <button type="button" onClick={() => onSelect(row)}>
+            <MapPinIcon size={17} />
+            {addressLabel(row)}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export default function PlaceFields({ error }) {
@@ -50,9 +63,7 @@ export default function PlaceFields({ error }) {
     ? new URLSearchParams({ lng: point.lng, lat: point.lat }).toString() : '');
 
   function choose(row) {
-    setKind('prg');
     setSelected(row);
-    setQuery(addressLabel(row));
     setPoint({ lng: row.lng, lat: row.lat });
     setAddress({ venue: '', street: row.street, house: row.house, postal: row.postal ?? '' });
     setConfirmed(false);
@@ -61,68 +72,155 @@ export default function PlaceFields({ error }) {
   function pick(location) {
     setPoint(location);
     setSelected(null);
-    if (kind === 'prg') setKind('manual');
     setConfirmed(false);
+    if (kind === 'prg') setKind('manual');
+    showMap(true);
   }
 
   function switchKind(value) {
     setKind(value);
     setSelected(null);
+    setPoint(null);
     setConfirmed(false);
-    if (kind === 'prg' || value === 'prg') setPoint(null);
-    if (value !== 'prg') showMap(true);
+    showMap(value !== 'prg');
   }
 
   return (
-    <fieldset>
-      <legend>{pl.form.place}</legend>
-      <label>
-        {pl.form.place}
-        <select name="kind" value={kind} onChange={event => switchKind(event.target.value)}>
-          <option value="prg">{pl.form.prg}</option>
-          <option value="manual">{pl.form.manual}</option>
-          <option value="no_address">{pl.form.noAddress}</option>
-        </select>
-      </label>
+    <div className="place-field">
+      <span className="field-label">{pl.form.place}</span>
+
       {kind === 'prg' ? (
         <>
-          <label>{pl.form.search}
-            <input value={query} onChange={event => {
-              setQuery(event.target.value);
-              setSelected(null);
-              setPoint(null);
-            }} maxLength={100} autoComplete="off" />
-          </label>
-          <p className="hint" role="status">{selected ? `${pl.form.point}: ${addressLabel(selected)}` : pl.form.choose}</p>
+          <div className="search-box">
+            <SearchIcon size={18} />
+            <input
+              value={query}
+              onChange={event => {
+                setQuery(event.target.value);
+                setSelected(null);
+                setPoint(null);
+              }}
+              placeholder={pl.addForm.placePlaceholder}
+              maxLength={100}
+              autoComplete="off"
+              aria-label={pl.form.search}
+            />
+          </div>
+          {selected && (
+            <p className="place-selected"><CheckIcon size={17} /> {addressLabel(selected)}</p>
+          )}
           <AddressResults result={queryResult} onSelect={choose} />
           <input type="hidden" name="sourceId" value={selected?.id ?? ''} />
         </>
       ) : (
         <>
-          <div className="field-grid">
-            {['venue', 'street', 'house', 'postal'].filter(field => field !== 'house' || kind === 'manual').map(field => (
-              <label key={field}>{pl.fields[field]}
-                <input name={field} value={address[field]} maxLength={field === 'postal' ? 6 : field === 'house' ? 25 : 120}
+          <div className="field-row">
+            {kind === 'manual' ? (
+              <>
+                <div className="field">
+                  <label htmlFor="street">{pl.fields.street}</label>
+                  <input
+                    id="street"
+                    name="street"
+                    value={address.street}
+                    maxLength={120}
+                    required
+                    onChange={event => {
+                      setAddress({ ...address, street: event.target.value });
+                      setConfirmed(false);
+                    }}
+                  />
+                </div>
+                <div className="field field--time">
+                  <label htmlFor="house">{pl.fields.house}</label>
+                  <input
+                    id="house"
+                    name="house"
+                    value={address.house}
+                    maxLength={25}
+                    required
+                    onChange={event => {
+                      setAddress({ ...address, house: event.target.value });
+                      setConfirmed(false);
+                    }}
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="field">
+                <label htmlFor="venue">{pl.fields.venue}</label>
+                <input
+                  id="venue"
+                  name="venue"
+                  value={address.venue}
+                  maxLength={120}
+                  required
                   onChange={event => {
-                    setAddress({ ...address, [field]: event.target.value });
+                    setAddress({ ...address, venue: event.target.value });
                     setConfirmed(false);
                   }}
-                  required={(kind === 'manual' && ['street', 'house'].includes(field)) || (kind === 'no_address' && field === 'venue')} />
-              </label>
-            ))}
+                />
+              </div>
+            )}
+          </div>
+          <div className="field">
+            <label htmlFor="postal">{pl.fields.postal}</label>
+            <input
+              id="postal"
+              name="postal"
+              value={address.postal}
+              maxLength={6}
+              onChange={event => {
+                setAddress({ ...address, postal: event.target.value });
+                setConfirmed(false);
+              }}
+            />
           </div>
           <input type="hidden" name="lng" value={point?.lng ?? ''} />
           <input type="hidden" name="lat" value={point?.lat ?? ''} />
-          {point && <p role="status">{pl.form.point}: {point.lat.toFixed(5)}, {point.lng.toFixed(5)}</p>}
-          <label className="check"><input type="checkbox" name="confirmed" required checked={confirmed}
-            onChange={event => setConfirmed(event.target.checked)} />{pl.form.confirmPoint}</label>
+          {point && <p className="hint" role="status">{pl.form.point}: {point.lat.toFixed(5)}, {point.lng.toFixed(5)}</p>}
+          <label className="check">
+            <input
+              type="checkbox"
+              name="confirmed"
+              required
+              checked={confirmed}
+              onChange={event => setConfirmed(event.target.checked)}
+            />
+            {pl.form.confirmPoint}
+          </label>
           {nearbyResult?.rows?.length > 0 && <p className="hint">{pl.details.nearby}</p>}
           <AddressResults result={nearbyResult} onSelect={choose} />
         </>
       )}
-      {mapOpen ? <PlaceMap point={point} onPick={pick} /> :
-        <button className="secondary" type="button" onClick={() => showMap(true)}>{pl.form.map}</button>}
+
+      <input type="hidden" name="kind" value={kind} />
+
+      <button type="button" className="map-button" onClick={() => showMap(current => !current)}>
+        <MapPinIcon size={18} />
+        {pl.addForm.map}
+      </button>
+
+      {mapOpen && <PlaceMap point={point} onPick={pick} />}
+
+      {kind === 'prg' ? (
+        <div className="subtle-actions">
+          <button type="button" className="link-button" onClick={() => switchKind('manual')}>{pl.addForm.manual}</button>
+          <button type="button" className="link-button" onClick={() => switchKind('no_address')}>{pl.addForm.noAddress}</button>
+        </div>
+      ) : (
+        <div className="subtle-actions">
+          <button type="button" className="link-button" onClick={() => switchKind('prg')}>{pl.addForm.backToSearch}</button>
+          {kind === 'manual' && (
+            <button type="button" className="link-button" onClick={() => switchKind('no_address')}>{pl.addForm.noAddress}</button>
+          )}
+          {kind === 'no_address' && (
+            <button type="button" className="link-button" onClick={() => switchKind('manual')}>{pl.addForm.manual}</button>
+          )}
+        </div>
+      )}
+
       <Feedback error={error} />
-    </fieldset>
+    </div>
   );
 }

@@ -1,27 +1,22 @@
-import Link from 'next/link';
+import { Inter, Inter_Tight } from 'next/font/google';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './styles.css';
 import { pl } from '../lib/pl';
 import { localAdminEnabled } from '../lib/access';
+import Chrome from './ui/chrome';
 
-export const metadata = { title: pl.site };
+const inter = Inter({ subsets: ['latin', 'latin-ext'], display: 'swap', variable: '--font-inter' });
+const interTight = Inter_Tight({ subsets: ['latin', 'latin-ext'], display: 'swap', variable: '--font-tight' });
+
+export const metadata = { title: pl.site, description: pl.intro };
+
+export const viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#ffffff' };
 
 export default function Layout({ children }) {
   return (
-    <html lang="pl">
+    <html lang="pl" className={`${inter.variable} ${interTight.variable}`}>
       <body>
-        <header className="top">
-          <div className="container navigation">
-            <Link href="/" className="brand">{pl.site}</Link>
-            <nav aria-label={pl.site}>
-              <Link href="/dodaj">{pl.add}</Link>
-              {localAdminEnabled() && <Link href="/admin">{pl.admin}</Link>}
-              {localAdminEnabled() && <Link href="/admin/poczta">{pl.inbox}</Link>}
-            </nav>
-          </div>
-        </header>
-        <main className="container">{children}</main>
-        {localAdminEnabled() && <footer className="container">{pl.local}</footer>}
+        <Chrome adminEnabled={localAdminEnabled()}>{children}</Chrome>
       </body>
     </html>
   );

@@ -13,6 +13,7 @@ const seeds = [
     title: 'Zwiedzanie Pałacu Biskupów Krakowskich',
     description: 'Oprowadzanie po wnętrzach pałacu i ogrodzie włoskim. Zbiórka przy wejściu od placu Zamkowego.',
     organizer: 'Muzeum Narodowe w Kielcach',
+    category: 'kultura',
     price: 'paid',
     amount: '20.00',
     photo: 'palac-biskupow-krakowskich.jpg',
@@ -29,6 +30,7 @@ const seeds = [
     title: 'Koncert kolęd przy świecach',
     description: 'Kameralny koncert chóru. Wstęp wolny, liczba miejsc ograniczona.',
     organizer: 'Chór Kameralny z Kielc',
+    category: 'koncerty',
     price: 'free',
     amount: null,
     photo: null,
@@ -93,7 +95,8 @@ try {
         (date_trunc('day', clock_timestamp() AT TIME ZONE 'Europe/Warsaw') + $6::interval) AT TIME ZONE 'Europe/Warsaw')
     `, [seed.version, seed.id, venue.id, {
       title: seed.title, description: seed.description, organizer: seed.organizer,
-      url: '', price: seed.price, amount: seed.amount, photo: seed.photo, demoKey: seed.demoKey,
+      category: seed.category, url: '', price: seed.price, amount: seed.amount,
+      photo: seed.photo, demoKey: seed.demoKey,
     }, seed.starts, seed.ends]);
     await client.query('UPDATE events SET published_version_id = $2 WHERE id = $1', [seed.id, seed.version]);
     await client.query(`

@@ -1,0 +1,142 @@
+'use client';
+
+import { useState } from 'react';
+import { categories } from '../../lib/presentation';
+import { pl } from '../../lib/pl';
+import AppHead from './app-head';
+import EventCard from './event-card';
+import EventsMap from './events-map';
+import { matchesFilters, matchesTab } from './matching';
+import { useSaved } from './saved';
+import { CalendarIcon, CloseIcon, SearchIcon, SlidersIcon, categoryIcons } from './icons';
+
+const tabs = [
+  ['all', pl.feed.all],
+  ['today', pl.feed.today],
+  ['weekend', pl.feed.weekend],
+  ['week', pl.feed.week],
+];
+
+export default function Feed({ events }) {
+  const [tab, setTab] = useState('all');
+  const [filters, setFilters] = useState([]);
+  const [chipsOpen, setChipsOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [view, setView] = useState('list');
+  const [now] = useState(() => new Date());
+  const saved = useSaved();
+
+  const visible = events.filter(event =>
+    matchesTab(event, tab, now) && matchesFilters(event, filters, query));
+
+  const title = query.trim() ? pl.feed.results : pl.feed.title;
+  const filtered = filters.length > 0 || query.trim() !== '';
+
+  function toggleFilter(key) {
+    setFilters(current => current.includes(key)
+      ? current.filter(item => item !== key)
+      : [...current, key]);
+  }
+
+  function clear() {
+    setFilters([]);
+    setQuery('');
+  }
+
+  return (
+    <>
+      <AppHead
+        view={view}
+        onView={setView}
+        searchOpen={searchOpen}
+        onSearch={() => {
+          setSearchOpen(current => !current);
+          if (searchOpen) setQuery('');
+        }}
+      />
+
+      {searchOpen && (
+        <div className="search-row">
+          <SearchIcon size={18} />
+          <input
+            autoFocus
+            type="search"
+            value={query}
+            placeholder={pl.feed.search}
+            aria-label={pl.feed.search}
+            onChange={event => setQuery(event.target.value)}
+          />
+          {query && (
+            <button type="button" className="search-clear" aria-label="Wyczyść" onClick={() => setQuery('')}>
+              <CloseIcon size={16} />
+            </button>
+          )}
+        </div>
+      )}
+
+      <nav className="date-tabs" aria-label="Zakres dat">
+        {tabs.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            className={tab === key ? 'is-active' : ''}
+            aria-pressed={tab === key}
+            onClick={() => setTab(key)}
+          >
+            {label}
+          </button>
+        ))}
+        <span className="date-tabs__calendar" aria-hidden="true"><CalendarIcon size={20} /></span>
+      </nav>
+
+      <div className="section-head">
+        <h1>{title}</h1>
+        <button
+          type="button"
+          className={`filter-toggle${chipsOpen ? ' is-active' : ''}`}
+          aria-label={pl.feed.filters}
+          aria-expanded={chipsOpen}
+          onClick={() => setChipsOpen(current => !current)}
+        >
+          <SlidersIcon size={20} />
+        </button>
+      </div>
+
+      {chipsOpen && (
+        <div className="chips" role="group" aria-label={pl.feed.filters}>
+          <FilterChip icon={categoryIcons['za-darmo']} label={pl.feed.free} active={filters.includes('za-darmo')}
+            onClick={() => toggleFilter('za-darmo')} />
+          {categories.map(category => (
+            <FilterChip key={category.key} icon={categoryIcons[category.key]} label={category.label}
+              active={filters.includes(category.key)} onClick={() => toggleFilter(category.key)} />
+          ))}
+        </div>
+      )}
+
+      {visible.length === 0 ? (
+        <div className="empty-state">
+          <p>{query.trim() ? pl.feed.emptySearch : pl.feed.empty}</p>
+          {filtered && <button type="button" className="secondary" onClick={clear}>{pl.feed.clear}</button>}
+        </div>
+      ) : view === 'map' ? (
+        <EventsMap events={visible} />
+      ) : (
+        <div className="event-list">
+          {visible.map(event => (
+            <EventCard key={event.id} event={event} saved={saved.isSaved(event.id)} onToggle={saved.toggle} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function FilterChip({ icon: Icon, label, active, onClick }) {
+  return (
+    <button type="button" className={`chip${active ? ' is-active' : ''}`} aria-pressed={active} onClick={onClick}>
+      {Icon && <Icon size={16} />}
+      {label}
+    </button>
+  );
+}

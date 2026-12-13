@@ -9,6 +9,7 @@ import {
 import { confirmLink, defaultReason, requestLink, resolveApplication, submitApplication } from '../lib/applications';
 import { readEmail, readEvent, readText } from '../lib/event-input';
 import { readPlace } from '../lib/places';
+import { removePhoto, savePhoto } from '../lib/photo-upload';
 import { pl } from '../lib/pl';
 
 export async function submitEvent(_previous, data) {
@@ -17,9 +18,15 @@ export async function submitEvent(_previous, data) {
   if (!publisher && !email) event.errors.email = 'email';
   if (place.error) event.errors.place = place.error;
   if (Object.keys(event.errors).length) return { errors: event.errors, offsets: event.offsets };
+  const photo = await savePhoto(data.get('photo'));
+  if (photo.error) return { errors: { photo: photo.error }, offsets: event.offsets };
+  if (photo.name) event.content.photo = photo.name;
   const result = await submitApplication(event, place, publisher, email);
-  if (result.error === 'outside') return { errors: { place: result.error }, offsets: event.offsets };
-  if (result.error) return result;
+  if (result.error) {
+    await removePhoto(photo.name);
+    if (result.error === 'outside') return { errors: { place: result.error }, offsets: event.offsets };
+    return result;
+  }
   redirect(`/zarzadzaj/${result.id}${publisher ? '' : '?wyslano=1'}`);
 }
 

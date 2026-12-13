@@ -1,5 +1,11 @@
 const config = {
   poweredByHeader: false,
+  devIndicators: false,
+  experimental: {
+    serverActions: {
+      bodySizeLimit: '6mb',
+    },
+  },
   async headers() {
     return [{
       source: '/:path*',

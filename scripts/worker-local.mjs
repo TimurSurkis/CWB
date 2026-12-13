@@ -1,13 +1,44 @@
+import { readdir, stat, unlink } from 'node:fs/promises';
+import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import pg from 'pg';
 import { dailyMailLimit } from '../lib/local-limits.mjs';
+import { photoName } from '../lib/photo-names.mjs';
 import { pl } from '../lib/pl.js';
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const photosDir = process.env.PHOTOS_DIR || join(process.cwd(), 'data', 'photos');
 const controller = new AbortController();
 process.once('SIGTERM', () => controller.abort());
 process.once('SIGINT', () => controller.abort());
+let lastPhotoSweep = 0;
+
+async function sweepPhotos() {
+  const { rows } = await db.query(`
+    SELECT content->>'photo' AS name FROM applications WHERE content ? 'photo'
+    UNION
+    SELECT content->>'photo' FROM event_versions WHERE content ? 'photo'
+  `);
+  const used = new Set(rows.map(row => row.name).filter(Boolean));
+  let names;
+  try {
+    names = await readdir(photosDir);
+  } catch {
+    return;
+  }
+  const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+  for (const name of names) {
+    if (!photoName.test(name) || used.has(name)) continue;
+    const path = join(photosDir, name);
+    try {
+      const info = await stat(path);
+      if (info.mtimeMs < cutoff) await unlink(path);
+    } catch {
+      // The file may have been removed by another process.
+    }
+  }
+}
 
 async function tick() {
   const client = await db.connect();
@@ -104,6 +135,14 @@ try {
       await wait(2000, undefined, { signal: controller.signal });
     } catch (error) {
       if (error.name !== 'AbortError') throw error;
+    }
+    if (Date.now() - lastPhotoSweep > 5 * 60 * 1000) {
+      lastPhotoSweep = Date.now();
+      try {
+        await sweepPhotos();
+      } catch (error) {
+        console.error('Photo sweep failed', error);
+      }
     }
   }
 } finally {

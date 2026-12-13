@@ -1,0 +1,55 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { pl } from '../../lib/pl';
+import { BookmarkIcon, HomeIcon, PlusIcon } from './icons';
+
+function BottomNav({ pathname }) {
+  return (
+    <nav className="bottom-nav" aria-label="Nawigacja główna">
+      <Link href="/" className={pathname === '/' ? 'is-active' : ''}>
+        <span className="bottom-nav__icon"><HomeIcon size={22} /></span>
+        <span>{pl.nav.discover}</span>
+      </Link>
+      <Link href="/zapisane" className={pathname === '/zapisane' ? 'is-active' : ''}>
+        <span className="bottom-nav__icon"><BookmarkIcon size={21} /></span>
+        <span>{pl.nav.saved}</span>
+      </Link>
+      <Link href="/dodaj" className={pathname === '/dodaj' ? 'is-active' : ''}>
+        <span className="bottom-nav__icon"><PlusIcon size={24} /></span>
+        <span>{pl.nav.add}</span>
+      </Link>
+    </nav>
+  );
+}
+
+export default function Chrome({ adminEnabled, children }) {
+  const pathname = usePathname();
+
+  if (pathname.startsWith('/admin')) {
+    return (
+      <>
+        <header className="top">
+          <div className="container navigation">
+            <Link href="/" className="brand">{pl.site}</Link>
+            <nav aria-label={pl.site}>
+              <Link href="/admin">{pl.admin}</Link>
+              <Link href="/admin/poczta">{pl.inbox}</Link>
+            </nav>
+          </div>
+        </header>
+        <main className="container">{children}</main>
+        {adminEnabled && <footer className="container">{pl.local}</footer>}
+      </>
+    );
+  }
+
+  const withNav = pathname === '/' || pathname === '/zapisane' || pathname === '/dodaj';
+  return (
+    <div className={`app${withNav ? ' has-nav' : ''}`}>
+      {children}
+      {withNav && <BottomNav pathname={pathname} />}
+    </div>
+  );
+}
