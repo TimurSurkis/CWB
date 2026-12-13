@@ -42,6 +42,14 @@ export default function Feed({ events, initial }) {
 
   const title = query.trim() ? pl.feed.results : pl.feed.title;
   const filtered = filters.length > 0 || query.trim() !== '';
+  const countLabel = (() => {
+    const count = visible.length;
+    const rest = count % 100;
+    const word = count === 1 ? 'wydarzenie'
+      : count % 10 >= 2 && count % 10 <= 4 && (rest < 12 || rest > 14) ? 'wydarzenia'
+        : 'wydarzeń';
+    return `${count} ${word} w Kielcach`;
+  })();
 
   function toggleFilter(key) {
     setFilters(current => current.includes(key)
@@ -100,20 +108,14 @@ export default function Feed({ events, initial }) {
         <span className="date-tabs__calendar" aria-hidden="true"><CalendarIcon size={20} /></span>
       </nav>
 
-      <div className="section-head">
-        <h1>{title}</h1>
-        <button
-          type="button"
-          className={`filter-toggle${chipsOpen ? ' is-active' : ''}`}
-          aria-label={pl.feed.filters}
-          aria-expanded={chipsOpen}
-          onClick={() => setChipsOpen(current => !current)}
-        >
-          <SlidersIcon size={20} />
-        </button>
-      </div>
+      {view !== 'map' && (
+        <div className="section-head">
+          <h1>{title}</h1>
+          <FilterToggle open={chipsOpen} onClick={() => setChipsOpen(current => !current)} />
+        </div>
+      )}
 
-      {chipsOpen && (
+      {view !== 'map' && chipsOpen && (
         <div className="chips" role="group" aria-label={pl.feed.filters}>
           <FilterChip icon={categoryIcons['za-darmo']} label={pl.feed.free} active={filters.includes('za-darmo')}
             onClick={() => toggleFilter('za-darmo')} />
@@ -130,7 +132,25 @@ export default function Feed({ events, initial }) {
           {filtered && <button type="button" className="secondary" onClick={clear}>{pl.feed.clear}</button>}
         </div>
       ) : view === 'map' ? (
-        <EventsMap events={visible} />
+        <div className="map-stage">
+          <EventsMap events={visible} />
+          <div className="map-stage__top">
+            <div className="map-stage__bar">
+              <p className="map-summary">{countLabel}</p>
+              <FilterToggle open={chipsOpen} onClick={() => setChipsOpen(current => !current)} />
+            </div>
+            {chipsOpen && (
+              <div className="chips" role="group" aria-label={pl.feed.filters}>
+                <FilterChip icon={categoryIcons['za-darmo']} label={pl.feed.free} active={filters.includes('za-darmo')}
+                  onClick={() => toggleFilter('za-darmo')} />
+                {categories.map(category => (
+                  <FilterChip key={category.key} icon={categoryIcons[category.key]} label={category.label}
+                    active={filters.includes(category.key)} onClick={() => toggleFilter(category.key)} />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
       ) : (
         <div className="event-list">
           {visible.map(event => (
@@ -147,6 +167,20 @@ function FilterChip({ icon: Icon, label, active, onClick }) {
     <button type="button" className={`chip${active ? ' is-active' : ''}`} aria-pressed={active} onClick={onClick}>
       {Icon && <Icon size={16} />}
       {label}
+    </button>
+  );
+}
+
+function FilterToggle({ open, onClick }) {
+  return (
+    <button
+      type="button"
+      className={`filter-toggle${open ? ' is-active' : ''}`}
+      aria-label={pl.feed.filters}
+      aria-expanded={open}
+      onClick={onClick}
+    >
+      <SlidersIcon size={20} />
     </button>
   );
 }
