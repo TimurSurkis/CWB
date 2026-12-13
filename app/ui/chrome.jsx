@@ -9,15 +9,15 @@ function BottomNav({ pathname }) {
   return (
     <nav className="bottom-nav" aria-label="Nawigacja główna">
       <Link href="/" className={pathname === '/' ? 'is-active' : ''}>
-        <span className="bottom-nav__icon"><HomeIcon size={22} /></span>
+        <span className="bottom-nav__icon"><HomeIcon size={26} /></span>
         <span>{pl.nav.discover}</span>
       </Link>
       <Link href="/zapisane" className={pathname === '/zapisane' ? 'is-active' : ''}>
-        <span className="bottom-nav__icon"><BookmarkIcon size={21} /></span>
+        <span className="bottom-nav__icon"><BookmarkIcon size={25} /></span>
         <span>{pl.nav.saved}</span>
       </Link>
       <Link href="/dodaj" className={pathname === '/dodaj' ? 'is-active' : ''}>
-        <span className="bottom-nav__icon"><PlusIcon size={24} /></span>
+        <span className="bottom-nav__icon"><PlusIcon size={28} /></span>
         <span>{pl.nav.add}</span>
       </Link>
     </nav>
