@@ -17,6 +17,16 @@ const tabs = [
   ['week', pl.feed.week],
 ];
 
+// Ordered so the chips wrap into two rows on narrow phones.
+const chipCategories = ['spolecznosc', 'koncerty', 'sport', 'warsztaty', 'kultura']
+  .map(key => categories.find(category => category.key === key))
+  .filter(Boolean);
+const chipFilters = [
+  ...chipCategories.slice(0, 4),
+  { key: 'za-darmo', label: pl.feed.free },
+  ...chipCategories.slice(4),
+];
+
 export default function Feed({ events, initial }) {
   const [tab, setTab] = useState(initial.tab);
   const [filters, setFilters] = useState(initial.filters);
@@ -117,11 +127,9 @@ export default function Feed({ events, initial }) {
 
       {view !== 'map' && chipsOpen && (
         <div className="chips" role="group" aria-label={pl.feed.filters}>
-          <FilterChip icon={categoryIcons['za-darmo']} label={pl.feed.free} active={filters.includes('za-darmo')}
-            onClick={() => toggleFilter('za-darmo')} />
-          {categories.map(category => (
-            <FilterChip key={category.key} icon={categoryIcons[category.key]} label={category.label}
-              active={filters.includes(category.key)} onClick={() => toggleFilter(category.key)} />
+          {chipFilters.map(({ key, label }) => (
+            <FilterChip key={key} icon={categoryIcons[key]} label={label} active={filters.includes(key)}
+              onClick={() => toggleFilter(key)} />
           ))}
         </div>
       )}
@@ -141,11 +149,9 @@ export default function Feed({ events, initial }) {
             </div>
             {chipsOpen && (
               <div className="chips" role="group" aria-label={pl.feed.filters}>
-                <FilterChip icon={categoryIcons['za-darmo']} label={pl.feed.free} active={filters.includes('za-darmo')}
-                  onClick={() => toggleFilter('za-darmo')} />
-                {categories.map(category => (
-                  <FilterChip key={category.key} icon={categoryIcons[category.key]} label={category.label}
-                    active={filters.includes(category.key)} onClick={() => toggleFilter(category.key)} />
+                {chipFilters.map(({ key, label }) => (
+                  <FilterChip key={key} icon={categoryIcons[key]} label={label} active={filters.includes(key)}
+                    onClick={() => toggleFilter(key)} />
                 ))}
               </div>
             )}
