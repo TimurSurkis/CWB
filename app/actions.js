@@ -6,7 +6,7 @@ import {
   adminAge, adminCookie, cookieOptions, createAdminSession, isAdmin, isId, isToken,
   monthInSeconds, publisherCookie, publisherSession,
 } from '../lib/access';
-import { confirmLink, defaultReason, requestLink, resolveApplication, submitApplication } from '../lib/applications';
+import { cancelEvent as cancelPublishedEvent, changePublisherVerification, confirmLink, defaultReason, requestLink, resolveApplication, submitApplication, submitEdit as submitEditApplication } from '../lib/applications';
 import { readEmail, readEvent, readText } from '../lib/event-input';
 import { readPlace } from '../lib/places';
 import { removePhoto, savePhoto } from '../lib/photo-upload';
@@ -44,10 +44,47 @@ export async function sendLink(id, _previous, data) {
   return requestLink(id, email);
 }
 
+export async function submitEdit(id, _previous, data) {
+  const publisher = await publisherSession();
+  if (!publisher || !isId(id)) return { error: 'denied' };
+  const event = readEvent(data);
+  const place = readPlace(data);
+  if (place.error) event.errors.place = place.error;
+  if (Object.keys(event.errors).length) return { errors: event.errors, offsets: event.offsets };
+  const photo = await savePhoto(data.get('photo'));
+  if (photo.error) return { errors: { photo: photo.error }, offsets: event.offsets };
+  if (photo.name) event.content.photo = photo.name;
+  const result = await submitEditApplication(id, event, place, publisher, {
+    dropPhoto: data.get('dropPhoto') === '1' && !photo.name,
+  });
+  if (result.error) {
+    await removePhoto(photo.name);
+    if (result.error === 'outside') return { errors: { place: result.error }, offsets: event.offsets };
+    return result;
+  }
+  redirect(`/zarzadzaj/${id}`);
+}
+
+export async function withdrawEdit(editId, _previous) {
+  const publisher = await publisherSession();
+  if (!publisher || !isId(editId)) return { error: 'denied' };
+  const result = await resolveApplication(editId, 'withdrawn', pl.moderation.withdrawnEdit, publisher);
+  if (result.error) return result;
+  redirect(`/zarzadzaj/${result.eventId}`);
+}
+
 export async function withdrawEvent(id, _previous) {
   const publisher = await publisherSession();
   if (!publisher || !isId(id)) return { error: 'denied' };
   const result = await resolveApplication(id, 'withdrawn', pl.moderation.withdrawn, publisher);
+  if (result.error) return result;
+  redirect(`/zarzadzaj/${result.eventId}`);
+}
+
+export async function cancelEvent(id) {
+  const publisher = await publisherSession();
+  if (!publisher || !isId(id)) return { error: 'denied' };
+  const result = await cancelPublishedEvent(id, publisher);
   if (result.error) return result;
   redirect(`/zarzadzaj/${id}`);
 }
@@ -57,7 +94,14 @@ export async function signInAdmin(destination, _previous, data) {
   if (!session) return { error: 'denied' };
   (await cookies()).set(adminCookie, session, cookieOptions(adminAge));
   if (destination === 'poczta') redirect('/admin/poczta');
+  if (destination === 'publikujacy') redirect('/admin/publikujacy');
   redirect(isId(destination) ? `/admin/${destination}` : '/admin');
+}
+
+export async function setPublisherVerification(id, verification) {
+  if (!isId(id) || !['verified', 'revoked'].includes(verification) || !await isAdmin()) return;
+  await changePublisherVerification(id, verification);
+  redirect('/admin/publikujacy');
 }
 
 export async function moderateEvent(id, _previous, data) {

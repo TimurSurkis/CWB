@@ -622,6 +622,35 @@ a { transition: color var(--dur) var(--ease); }
 }
 
 .event-info__row strong { font-size: .95rem; font-weight: 600; }
+
+.publisher-verification {
+  position: relative;
+  display: inline-flex;
+  margin-inline-start: .35rem;
+  vertical-align: middle;
+}
+.publisher-verification summary {
+  display: flex;
+  color: var(--accent-ink);
+  cursor: pointer;
+  list-style: none;
+}
+.publisher-verification summary::-webkit-details-marker { display: none; }
+.publisher-verification > span {
+  display: none;
+  position: absolute;
+  z-index: 1;
+  inset-block-end: 100%;
+  inset-inline-end: 0;
+  padding: .3rem .5rem;
+  border-radius: .5rem;
+  background: var(--ink);
+  color: white;
+  white-space: nowrap;
+}
+.publisher-verification:hover > span,
+.publisher-verification:focus-within > span,
+.publisher-verification details[open] + span { display: block; }
 .event-info__row div > span { color: var(--muted); font-size: .82rem; }
 
 .event-description { margin-top: 1.45rem; }

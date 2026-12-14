@@ -36,6 +36,7 @@ export default function Chrome({ adminEnabled, children }) {
             <nav aria-label={pl.site}>
               <Link href="/admin">{pl.admin}</Link>
               <Link href="/admin/poczta">{pl.inbox}</Link>
+              <Link href="/admin/publikujacy">{pl.moderation.publishers}</Link>
             </nav>
           </div>
         </header>

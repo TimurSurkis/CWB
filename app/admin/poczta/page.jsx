@@ -27,8 +27,8 @@ export default async function Inbox() {
           {message.details.reason && message.kind !== 'published' && <p>{message.details.reason}</p>}
           <div className="actions">
             {message.details.token && <a href={`/potwierdz/${message.details.token}`}>{pl.manage.confirmTitle}</a>}
-            {message.kind === 'published' && <Link href={`/wydarzenia/${message.details.applicationId}`}>{pl.mail.public}</Link>}
-            <Link href={`/zarzadzaj/${message.details.applicationId}`}>{pl.manage.title}</Link>
+            {message.kind === 'published' && <Link href={`/wydarzenia/${message.details.eventId ?? message.details.applicationId}`}>{pl.mail.public}</Link>}
+            <Link href={`/zarzadzaj/${message.details.eventId ?? message.details.applicationId}`}>{pl.manage.title}</Link>
           </div>
         </li>
       ))}</ul> : <p>{pl.moderation.noMail}</p>}

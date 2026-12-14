@@ -30,13 +30,27 @@ export function SendLink({ action }) {
   );
 }
 
-export function Withdraw({ action }) {
+export function Withdraw({ action, label = pl.manage.withdraw }) {
   const [state, submit, pending] = useActionState(action, {});
   return (
     <form action={submit}>
       <Feedback error={state.error} />
-      <button className="secondary" disabled={pending}>{pl.manage.withdraw}</button>
+      <button className="secondary" disabled={pending}>{label}</button>
     </form>
+  );
+}
+
+export function CancelEvent({ action }) {
+  const [state, submit, pending] = useActionState(action, {});
+  return (
+    <details>
+      <summary>{pl.manage.cancel}</summary>
+      <form action={submit}>
+        <p>{pl.manage.cancelHelp}</p>
+        <Feedback error={state.error} />
+        <button className="secondary" disabled={pending}>{pl.manage.confirmCancel}</button>
+      </form>
+    </details>
   );
 }
 

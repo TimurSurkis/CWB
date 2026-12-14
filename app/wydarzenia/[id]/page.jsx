@@ -4,7 +4,7 @@ import { isId } from '../../../lib/access';
 import { publicEvent } from '../../../lib/applications';
 import { presentEvent } from '../../../lib/presentation';
 import { pl } from '../../../lib/pl';
-import { CalendarIcon, MapPinIcon } from '../../ui/icons';
+import { CalendarIcon, CheckIcon, MapPinIcon } from '../../ui/icons';
 import { EventSaveBar, EventTop } from '../../ui/event-actions';
 
 export const dynamic = 'force-dynamic';
@@ -64,7 +64,22 @@ export default async function Event({ params }) {
         </section>
 
         <dl className="event-details">
-          {event.organizer && <div><dt>{pl.eventView.organizer}</dt><dd>{event.organizer}</dd></div>}
+          {event.organizer && (
+            <div>
+              <dt>{pl.eventView.organizer}</dt>
+              <dd>
+                {event.organizer}
+                {event.verified && (
+                  <div className="publisher-verification">
+                    <details>
+                      <summary aria-label={pl.moderation.verifiedPublisher}><CheckIcon size={16} /></summary>
+                    </details>
+                    <span aria-hidden="true">{pl.moderation.verifiedPublisher}</span>
+                  </div>
+                )}
+              </dd>
+            </div>
+          )}
           <div><dt>{pl.fields.price}</dt><dd>{event.priceLabel}</dd></div>
           {event.url && (
             <div>

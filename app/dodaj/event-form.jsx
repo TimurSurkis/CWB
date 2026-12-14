@@ -11,15 +11,17 @@ import PlaceFields from './place-fields';
 const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const photoLimit = 5 * 1024 * 1024;
 
-export default function EventForm({ signedIn }) {
-  const [state, action, pending] = useActionState(submitEvent, {});
+export default function EventForm({ signedIn, initial, action = submitEvent, submitLabel = pl.form.submit }) {
+  const [state, submit, pending] = useActionState(action, {});
   const [fields, setFields] = useState({
     title: '', description: '', organizer: '', category: '',
     date: '', time: '', endDate: '', endTime: '',
     startsChoice: '', endsChoice: '', amount: '', url: '', email: '',
+    ...initial?.fields,
   });
-  const [hasEnd, setHasEnd] = useState(false);
-  const [preview, setPreview] = useState(null);
+  const [hasEnd, setHasEnd] = useState(initial?.hasEnd ?? false);
+  const [preview, setPreview] = useState(initial?.photo ? `/foto/${initial.photo}` : null);
+  const [photoRemoved, setPhotoRemoved] = useState(false);
   const [photoError, setPhotoError] = useState(null);
   const photoInput = useRef(null);
 
@@ -43,7 +45,7 @@ export default function EventForm({ signedIn }) {
 
   function changeDate(name, value) {
     const changes = { [name]: value };
-    if (name.startsWith('date')) changes.startsChoice = '';
+    if (name === 'date' || name === 'time') changes.startsChoice = '';
     else changes.endsChoice = '';
     setFields(previous => ({ ...previous, ...changes }));
   }
@@ -61,32 +63,40 @@ export default function EventForm({ signedIn }) {
   function choosePhoto(event) {
     const file = event.target.files?.[0];
     setPhotoError(null);
+    const resetSelection = () => {
+      if (preview?.startsWith('blob:')) URL.revokeObjectURL(preview);
+      setPreview(initial?.photo && !photoRemoved ? `/foto/${initial.photo}` : null);
+      if (photoInput.current) photoInput.current.value = '';
+    };
     if (!file) {
-      clearPhoto();
+      resetSelection();
       return;
     }
     if (!photoTypes.includes(file.type)) {
       setPhotoError('photoType');
-      clearPhoto();
+      resetSelection();
       return;
     }
     if (file.size > photoLimit) {
       setPhotoError('photoSize');
-      clearPhoto();
+      resetSelection();
       return;
     }
-    if (preview) URL.revokeObjectURL(preview);
+    if (preview?.startsWith('blob:')) URL.revokeObjectURL(preview);
+    setPhotoRemoved(false);
     setPreview(URL.createObjectURL(file));
   }
 
   function clearPhoto() {
-    if (preview) URL.revokeObjectURL(preview);
+    if (preview?.startsWith('blob:')) URL.revokeObjectURL(preview);
     setPreview(null);
+    setPhotoRemoved(true);
     if (photoInput.current) photoInput.current.value = '';
   }
 
   return (
-    <form className="event-form" action={action}>
+    <form className="event-form" action={submit}>
+      {initial?.photo && <input type="hidden" name="dropPhoto" value={photoRemoved ? '1' : ''} />}
       <div className="photo-field">
         <div className={`photo-drop${preview ? ' has-preview' : ''}`}>
           {preview ? (
@@ -185,6 +195,7 @@ export default function EventForm({ signedIn }) {
             </select>
           </div>
         )}
+        {!state.offsets?.starts && <input type="hidden" name="startsChoice" value={fields.startsChoice} />}
 
         {hasEnd ? (
           <div className="end-block">
@@ -237,9 +248,10 @@ export default function EventForm({ signedIn }) {
             </select>
           </div>
         )}
+        {!state.offsets?.ends && <input type="hidden" name="endsChoice" value={fields.endsChoice} />}
       </fieldset>
 
-      <PlaceFields error={state.errors?.place} />
+      <PlaceFields error={state.errors?.place} initial={initial?.place} />
 
       <div className="field">
         <label htmlFor="amount">{pl.addForm.priceLabel}</label>
@@ -283,7 +295,7 @@ export default function EventForm({ signedIn }) {
 
       <Feedback error={state.error} />
       <button className="primary wide" disabled={pending}>
-        {pending ? pl.form.working : pl.form.submit}
+        {pending ? pl.form.working : submitLabel}
       </button>
     </form>
   );

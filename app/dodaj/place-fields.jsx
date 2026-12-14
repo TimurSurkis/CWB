@@ -49,13 +49,13 @@ function AddressResults({ result, onSelect }) {
   );
 }
 
-export default function PlaceFields({ error }) {
-  const [kind, setKind] = useState('prg');
+export default function PlaceFields({ error, initial }) {
+  const [kind, setKind] = useState(initial?.kind ?? 'prg');
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState(null);
-  const [point, setPoint] = useState(null);
-  const [address, setAddress] = useState({ venue: '', street: '', house: '', postal: '' });
-  const [confirmed, setConfirmed] = useState(false);
+  const [selected, setSelected] = useState(initial?.selected ?? null);
+  const [point, setPoint] = useState(initial?.point ?? null);
+  const [address, setAddress] = useState(initial?.address ?? { venue: '', street: '', house: '', postal: '' });
+  const [confirmed, setConfirmed] = useState(Boolean(initial?.point));
   const [mapOpen, showMap] = useState(false);
   const queryResult = useSuggestions(kind === 'prg' && !selected && query.trim().length >= 2
     ? new URLSearchParams({ q: query.trim() }).toString() : '');
@@ -63,9 +63,11 @@ export default function PlaceFields({ error }) {
     ? new URLSearchParams({ lng: point.lng, lat: point.lat }).toString() : '');
 
   function choose(row) {
+    setKind('prg');
     setSelected(row);
     setPoint({ lng: row.lng, lat: row.lat });
     setAddress({ venue: '', street: row.street, house: row.house, postal: row.postal ?? '' });
+    setQuery(addressLabel(row));
     setConfirmed(false);
   }
 

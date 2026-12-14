@@ -70,7 +70,7 @@ async function tick() {
         RETURNING application_id, reason
       ), mail AS (
         INSERT INTO mail_jobs (recipient, kind, details)
-        SELECT p.email, 'expired', jsonb_build_object('applicationId', x.id, 'reason', d.reason)
+        SELECT p.email, 'expired', jsonb_build_object('applicationId', x.id, 'eventId', x.event_id, 'reason', d.reason)
         FROM closed x JOIN decision d ON d.application_id = x.id
         JOIN events e ON e.id = x.event_id JOIN publishers p ON p.id = e.publisher_id
       )
