@@ -2,6 +2,7 @@ import 'server-only';
 import { changeApplication, closePendingEdit, withinPublicPeriod } from './applications';
 import { db } from './db';
 import { pl } from './pl';
+import { appendJournal } from './recovery-journal.mts';
 import type { ActionState } from './event-types';
 
 type VisibilityEvent = { id: string; title: string | null; hidden_at: Date | null };
@@ -57,10 +58,14 @@ export function changeEventVisibility(id: string, { hide, reason, reportId, acto
       UPDATE events SET hidden_at = CASE WHEN $2 THEN clock_timestamp() ELSE NULL END WHERE id = $1
     `, [id, hide]);
     if (hide) await closePendingEdit(client, id, actor, pl.moderation.hiddenEdit);
-    await client.query(`
+    const { rows: [decision] } = await client.query<{ decided_at: Date }>(`
       INSERT INTO event_visibility_decisions (event_id, report_id, actor, action, reason, manual_violation)
       VALUES ($1, $2, $3, $4, $5, $6)
+      RETURNING decided_at
     `, [id, reportId, actor, hide ? 'hide' : 'restore', reason || null, hide && !reportId]);
+    await appendJournal({
+      action: 'event.visibility', eventId: id, visible: !hide, at: decision.decided_at.toISOString(),
+    });
     return {};
   });
 }

@@ -5,6 +5,7 @@ import { hash, monthInSeconds, token } from './access'
 import { createVenue } from './places'
 import { textError, validateContent } from './event-input'
 import { draftLimit, dailyMailLimit, reservedMail } from './local-limits.mts'
+import { appendJournal, assertPublicAccess, publisherRecoveryKey } from './recovery-journal.mts'
 import { pl } from './pl'
 import type { PoolClient } from 'pg'
 import type {
@@ -201,14 +202,16 @@ export async function closePendingEdit(client: PoolClient, eventId: string, acto
 
 export function cancelEvent(eventId: string, publisher: Publisher) {
 	return changeApplication<ActionState>(async client => {
-		const { rowCount } = await client.query(`
+		const { rows: [cancelled] } = await client.query<{ cancelled_at: Date }>(`
       UPDATE events e SET cancelled_at = clock_timestamp()
       FROM event_versions v
       WHERE e.id = $1 AND e.publisher_id = $2 AND e.cancelled_at IS NULL
         AND v.id = e.published_version_id AND v.ends_at > clock_timestamp()
+      RETURNING e.cancelled_at
     `, [eventId, publisher.id])
-		if (!rowCount) return { error: 'stale' }
+		if (!cancelled) return { error: 'stale' }
 		await closePendingEdit(client, eventId, `publisher:${publisher.id}`, pl.moderation.cancelledEdit)
+		await appendJournal({ action: 'event.cancel', eventId, at: cancelled.cancelled_at.toISOString() })
 		return {}
 	})
 }
@@ -238,14 +241,34 @@ export function confirmLink(value: string) {
 		let publisherId = link.publisher_id
 		if (link.purpose === 'confirm') {
 			const {
-				rows: [{ id }],
-			} = await client.query<{ id: string }>(
-				`
-        INSERT INTO publishers(email) SELECT draft_email FROM applications WHERE id = $1
-        ON CONFLICT (email) DO UPDATE SET email = excluded.email RETURNING id
-      `,
+				rows: [draft],
+			} = await client.query<{ email: string }>(
+				'SELECT draft_email AS email FROM applications WHERE id = $1',
 				[link.id],
 			)
+			if (!draft) return null
+			const recovery = publisherRecoveryKey(draft.email)
+			const {
+				rows: [known],
+			} = await client.query<{ id: string }>(
+				'SELECT id FROM publishers WHERE recovery_key = $1',
+				[recovery],
+			)
+			let id = known?.id
+			if (id) {
+				await client.query('UPDATE publishers SET email = $2 WHERE id = $1', [id, draft.email])
+			} else {
+				const {
+					rows: [created],
+				} = await client.query<{ id: string }>(
+					`
+        INSERT INTO publishers(email, recovery_key) VALUES ($1, $2)
+        ON CONFLICT (email) DO UPDATE SET recovery_key = excluded.recovery_key RETURNING id
+      `,
+					[draft.email, recovery],
+				)
+				id = created.id
+			}
 			publisherId = id
 			await client.query(
 				'INSERT INTO events (id, publisher_id) VALUES ($1, $2)',
@@ -453,6 +476,7 @@ const publicCard = `
 `
 
 export async function publicEvents() {
+	await assertPublicAccess()
 	const { rows } = await db.query<PublicEventRow>(`
     ${publicCard} AND e.cancelled_at IS NULL AND v.ends_at > clock_timestamp()
       AND v.starts_at < ((date_trunc('day', clock_timestamp() AT TIME ZONE 'Europe/Warsaw') + interval '30 days')
@@ -463,11 +487,13 @@ export async function publicEvents() {
 }
 
 export async function publicEvent(id: string) {
+	await assertPublicAccess()
 	const { rows } = await db.query<PublicEventRow>(`${publicCard} AND e.id = $1`, [id])
 	return rows[0]
 }
 
 export async function publicEventsByIds(ids: string[]) {
+	await assertPublicAccess()
 	if (!ids.length) return []
 	const { rows } = await db.query<PublicEventRow>(
 		`${publicCard} AND e.id = ANY($1::uuid[]) ORDER BY v.starts_at, e.id`,
@@ -477,6 +503,7 @@ export async function publicEventsByIds(ids: string[]) {
 }
 
 export async function publicPhoto(name: string) {
+	await assertPublicAccess()
 	const { rows } = await db.query(
 		`
     SELECT 1 FROM events e JOIN event_versions v ON v.id = e.published_version_id

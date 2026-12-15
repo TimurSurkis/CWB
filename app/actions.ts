@@ -95,7 +95,7 @@ export async function cancelEvent(id: string): Promise<ActionState> {
 }
 
 export async function signInAdmin(destination: string | undefined, _previous: ActionState, data: FormData): Promise<ActionState> {
-  const session = createAdminSession(readText(data, 'password'));
+  const session = await createAdminSession(readText(data, 'password'));
   if (!session) return { error: 'denied' };
   (await cookies()).set(adminCookie, session, cookieOptions(adminAge));
   if (destination === 'poczta') redirect('/admin/poczta');

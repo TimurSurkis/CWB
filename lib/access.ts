@@ -38,16 +38,23 @@ export function localAdminEnabled() {
   return Boolean(localPassword());
 }
 
-function signAdmin(value: string, password: string) {
-  return createHmac('sha256', password).update(`cwb-admin:${value}`).digest('hex');
+function signAdmin(value: string, password: string, epoch: string) {
+  return createHmac('sha256', password).update(`cwb-admin:${epoch}:${value}`).digest('hex');
 }
 
-export function createAdminSession(password: string) {
+async function adminSessionEpoch() {
+  const { rows } = await db.query<{ value: string }>(
+    "SELECT value FROM app_settings WHERE key = 'admin_session_epoch'",
+  );
+  return rows[0]?.value ?? 'initial';
+}
+
+export async function createAdminSession(password: string) {
   const expected = localPassword();
   if (!expected || !timingSafeEqual(Buffer.from(hash(password)), Buffer.from(hash(expected)))) return null;
   const expires = Date.now() + adminAge * 1000;
   const value = `${expires}.${token()}`;
-  return `${value}.${signAdmin(value, expected)}`;
+  return `${value}.${signAdmin(value, expected, await adminSessionEpoch())}`;
 }
 
 export async function isAdmin() {
@@ -57,5 +64,5 @@ export async function isAdmin() {
   if (!/^\d{13}\.[A-Za-z0-9_-]{43}\.[0-9a-f]{64}$/.test(value)) return false;
   const [expires, nonce, signature] = value.split('.');
   return Number(expires) > Date.now() &&
-    timingSafeEqual(Buffer.from(signature), Buffer.from(signAdmin(`${expires}.${nonce}`, password)));
+    timingSafeEqual(Buffer.from(signature), Buffer.from(signAdmin(`${expires}.${nonce}`, password, await adminSessionEpoch())));
 }

@@ -6,3 +6,5 @@
 /.prg-kielce.json
 /data/photos/*
 !/data/photos/palac-biskupow-krakowskich.jpg
+/data/recovery-journal.jsonl
+/data/backups/

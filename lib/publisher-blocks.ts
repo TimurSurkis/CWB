@@ -2,6 +2,7 @@ import 'server-only';
 import { changeApplication } from './applications';
 import { db } from './db';
 import { pl } from './pl';
+import { appendJournal, publisherRecoveryKey } from './recovery-journal.mts';
 import type { ActionState, Verification } from './event-types';
 
 export async function publishersForModeration() {
@@ -21,20 +22,22 @@ export async function publishersForModeration() {
 
 export function blockPublisher(id: string, reason: string, through: string | null, actor: string) {
   return changeApplication<ActionState>(async client => {
-    const { rows: [publisher] } = await client.query<{ email: string | null }>(`
-      SELECT p.email FROM publishers p WHERE p.id = $1
+    const { rows: [publisher] } = await client.query<{ email: string | null; recovery_key: string | null }>(`
+      SELECT p.email, p.recovery_key FROM publishers p WHERE p.id = $1
         AND NOT EXISTS (SELECT FROM active_publisher_blocks WHERE publisher_id = p.id)
         AND (SELECT count(*) FROM recent_violation_events WHERE publisher_id = p.id) >= 2
     `, [id]);
     if (!publisher) return { error: 'stale' };
+    const recovery = publisher.recovery_key ?? (publisher.email ? publisherRecoveryKey(publisher.email) : null);
+    if (!recovery) return { error: 'stale' };
 
-    const { rows: [block] } = await client.query<{ id: string; ends_at: Date | null }>(`
+    const { rows: [block] } = await client.query<{ id: string; ends_at: Date | null; created_at: Date }>(`
       WITH started AS (
         SELECT clock_timestamp() AS at, ($4::date + 1)::timestamp AT TIME ZONE 'Europe/Warsaw' AS ends
       )
       INSERT INTO publisher_blocks (publisher_id, actor, reason, created_at, ends_at)
       SELECT $1, $2, $3, at, ends FROM started WHERE ends IS NULL OR ends > at
-      RETURNING id, ends_at
+      RETURNING id, ends_at, created_at
     `, [id, actor, reason, through]);
     if (!block) return { error: 'blockInvalidDate' };
     await client.query(`
@@ -42,8 +45,13 @@ export function blockPublisher(id: string, reason: string, through: string | nul
       SELECT $2, event_id FROM recent_violation_events WHERE publisher_id = $1
     `, [id, block.id]);
     await client.query(`
-      UPDATE publishers SET verification = 'revoked' WHERE id = $1 AND verification = 'verified'
-    `, [id]);
+      UPDATE publishers SET verification = 'revoked', recovery_key = coalesce(recovery_key, $2)
+      WHERE id = $1 AND verification = 'verified'
+    `, [id, recovery]);
+    const { rows: basis } = await client.query<{ event_id: string }>(
+      'SELECT event_id FROM publisher_block_basis WHERE block_id = $1 ORDER BY event_id',
+      [block.id],
+    );
     await client.query(`
       WITH pending AS MATERIALIZED (
         SELECT a.id, a.venue_id FROM applications a JOIN events e ON e.id = a.event_id
@@ -62,16 +70,33 @@ export function blockPublisher(id: string, reason: string, through: string | nul
       await client.query(`
         INSERT INTO mail_jobs (recipient, kind, details) VALUES ($1, 'blocked', $2)
       `, [publisher.email, { blockId: block.id, endsAt: block.ends_at, reason }]);
+    await appendJournal({
+      action: 'publisher.block', publisher: recovery, blockId: block.id,
+      events: basis.map(row => row.event_id), at: block.created_at.toISOString(),
+      endsAt: block.ends_at?.toISOString() ?? null,
+    });
     return {};
   });
 }
 
 export function liftPublisherBlock(publisherId: string, blockId: string, actor: string) {
   return changeApplication<ActionState>(async client => {
-    const { rowCount } = await client.query(`
-      UPDATE publisher_blocks SET lifted_at = clock_timestamp(), lifted_by = $3
-      WHERE id = $2 AND publisher_id = $1 AND id IN (SELECT id FROM active_publisher_blocks)
+    const { rows: [lifted] } = await client.query<{
+      lifted_at: Date; email: string | null; recovery_key: string | null;
+    }>(`
+      WITH lifted AS (
+        UPDATE publisher_blocks SET lifted_at = clock_timestamp(), lifted_by = $3
+        WHERE id = $2 AND publisher_id = $1 AND id IN (SELECT id FROM active_publisher_blocks)
+        RETURNING publisher_id, lifted_at
+      )
+      SELECT l.lifted_at, p.email, p.recovery_key FROM lifted l JOIN publishers p ON p.id = l.publisher_id
     `, [publisherId, blockId, actor]);
-    return rowCount ? {} : { error: 'stale' };
+    if (!lifted) return { error: 'stale' };
+    const recovery = lifted.recovery_key ?? (lifted.email ? publisherRecoveryKey(lifted.email) : null);
+    if (!recovery) throw new Error('Cannot record a block release without a publisher recovery key');
+    await appendJournal({
+      action: 'publisher.unblock', publisher: recovery, blockId, at: lifted.lifted_at.toISOString(),
+    });
+    return {};
   });
 }
