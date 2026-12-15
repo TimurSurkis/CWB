@@ -6,6 +6,8 @@
 
 Нужны Node.js 22.12+, npm, Docker Compose и Python 3.
 
+Приложение и скрипты Node.js написаны на TypeScript. `npm run typecheck` генерирует типы маршрутов Next.js и проверяет весь проект в строгом режиме; `npm run build` также проверяет типы.
+
 ```bash
 npm ci
 cp -n .env.example .env.local

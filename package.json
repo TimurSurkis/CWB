@@ -2,18 +2,20 @@
   "name": "wydarzenia-kielce",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "engines": {
     "node": ">=22.12.0"
   },
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
+    "typecheck": "next typegen && tsc --noEmit",
     "start": "next start --hostname 127.0.0.1",
-    "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
+    "db:migrate": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/migrate.mts",
     "prg:fetch": "python3 scripts/fetch-prg.py",
-    "prg:import": "node --env-file-if-exists=.env.local scripts/import-prg.mjs",
-    "seed:demo": "node --env-file-if-exists=.env.local scripts/seed-demo.mjs",
-    "worker:local": "node --env-file-if-exists=.env.local scripts/worker-local.mjs"
+    "prg:import": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/import-prg.mts",
+    "seed:demo": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/seed-demo.mts",
+    "worker:local": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/worker-local.mts"
   },
   "dependencies": {
     "@js-temporal/polyfill": "^0.5.1",
@@ -24,5 +26,13 @@
     "react-dom": "^19.2.0",
     "server-only": "^0.0.1",
     "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "@types/geojson": "^7946.0.16",
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^5.9.3"
   }
 }
