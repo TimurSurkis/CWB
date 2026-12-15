@@ -18,7 +18,7 @@ export default async function Publishers() {
           const verified = publisher.verification === 'verified';
           return (
             <li key={publisher.id}>
-              <p>{publisher.email}</p>
+              <p>{publisher.email ?? '—'}</p>
               <p>{pl.report.violations}: {publisher.violations}</p>
               {publisher.block_id && (
                 <>

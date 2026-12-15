@@ -124,6 +124,7 @@ export function submitApplication(event: EventSubmission, place: PlaceSubmission
       `,
 				values,
 			)
+			await client.query('UPDATE publishers SET last_activity_at = clock_timestamp() WHERE id = $1', [publisher.id])
 			await publishIfVerified(client, id, publisher.id)
 		} else {
 			await client.query(
@@ -168,6 +169,7 @@ export function submitEdit(eventId: string, event: EventSubmission, place: Place
     `,
 			[eventId, venueId, content, event.startsAt, event.endsAt, id],
 		)
+		await client.query('UPDATE publishers SET last_activity_at = clock_timestamp() WHERE id = $1', [publisher.id])
 		await publishIfVerified(client, id, publisher.id)
 		return { id, eventId }
 	})
@@ -317,7 +319,7 @@ export function resolveApplication(id: string, outcome: Outcome, reason: string,
 
 type PendingApplication = {
 	event_id: string; publisher_id: string; published_version_id: string | null;
-	cancelled_at: Date | null; hidden_at: Date | null; ended: boolean; email: string;
+	cancelled_at: Date | null; hidden_at: Date | null; ended: boolean; email: string | null;
 	venue_id: string; venue_name: string | null; inside: boolean; content: EventContent;
 }
 
@@ -401,10 +403,11 @@ async function decideApplication(client: PoolClient, id: string, outcome: Outcom
 			],
 		)
 		if (outcome !== 'withdrawn') {
-			await client.query(
-				'INSERT INTO mail_jobs (recipient, kind, details) VALUES ($1, $2, $3)',
-				[entry.email, outcome, { applicationId: id, eventId: entry.event_id, reason }],
-			)
+			if (entry.email)
+				await client.query(
+					'INSERT INTO mail_jobs (recipient, kind, details) VALUES ($1, $2, $3)',
+					[entry.email, outcome, { applicationId: id, eventId: entry.event_id, reason }],
+				)
 		} else {
 			await client.query(
 				`

@@ -15,6 +15,7 @@
     "prg:fetch": "python3 scripts/fetch-prg.py",
     "prg:import": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/import-prg.mts",
     "seed:demo": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/seed-demo.mts",
+    "delete:publisher": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/delete-publisher.mts",
     "worker:local": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/worker-local.mts"
   },
   "dependencies": {

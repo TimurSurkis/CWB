@@ -6,7 +6,7 @@ import type { ActionState, Verification } from './event-types';
 
 export async function publishersForModeration() {
   const { rows } = await db.query<{
-    id: string; email: string; verification: Verification;
+    id: string; email: string | null; verification: Verification;
     block_id: string | null; ends_at: Date | null; violations: number;
   }>(`
     SELECT p.id, p.email, p.verification, b.id AS block_id, b.ends_at,
@@ -21,7 +21,7 @@ export async function publishersForModeration() {
 
 export function blockPublisher(id: string, reason: string, through: string | null, actor: string) {
   return changeApplication<ActionState>(async client => {
-    const { rows: [publisher] } = await client.query<{ email: string }>(`
+    const { rows: [publisher] } = await client.query<{ email: string | null }>(`
       SELECT p.email FROM publishers p WHERE p.id = $1
         AND NOT EXISTS (SELECT FROM active_publisher_blocks WHERE publisher_id = p.id)
         AND (SELECT count(*) FROM recent_violation_events WHERE publisher_id = p.id) >= 2
@@ -58,9 +58,10 @@ export function blockPublisher(id: string, reason: string, through: string | nul
       )
       DELETE FROM venues WHERE id IN (SELECT venue_id FROM closed)
     `, [id, actor, pl.moderation.blockClosed]);
-    await client.query(`
-      INSERT INTO mail_jobs (recipient, kind, details) VALUES ($1, 'blocked', $2)
-    `, [publisher.email, { blockId: block.id, endsAt: block.ends_at, reason }]);
+    if (publisher.email)
+      await client.query(`
+        INSERT INTO mail_jobs (recipient, kind, details) VALUES ($1, 'blocked', $2)
+      `, [publisher.email, { blockId: block.id, endsAt: block.ends_at, reason }]);
     return {};
   });
 }
