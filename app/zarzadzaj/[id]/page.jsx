@@ -29,7 +29,8 @@ export default async function Manage({ params, searchParams }) {
                 <Withdraw action={withdrawEdit.bind(null, entry.edit_id)} label={pl.manage.withdrawEdit} />
               </>
             ) : null}
-            {entry.can_cancel && !entry.hidden_at && (
+            {entry.blocked && <p>{pl.errors.publisherBlocked}</p>}
+            {entry.can_cancel && !entry.hidden_at && !entry.blocked && (
               <p>
                 <Link href={`/zarzadzaj/${entry.id}/edytuj`}>
                   {entry.edit_id ? pl.manage.replaceEdit : pl.manage.edit}

@@ -66,6 +66,7 @@ try {
     WHERE event_id IN (SELECT id FROM demo_events) AND venue_id IS NOT NULL
   `);
   await client.query('UPDATE events SET published_version_id = NULL WHERE id IN (SELECT id FROM demo_events)');
+  await client.query('DELETE FROM event_reports WHERE event_id IN (SELECT id FROM demo_events)');
   await client.query('DELETE FROM event_versions WHERE event_id IN (SELECT id FROM demo_events)');
   await client.query('DELETE FROM applications WHERE event_id IN (SELECT id FROM demo_events)');
   await client.query('DELETE FROM events WHERE id IN (SELECT id FROM demo_events)');

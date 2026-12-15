@@ -687,6 +687,9 @@ a { transition: color var(--dur) var(--ease); }
 
 .event-manage { margin-top: 1.2rem; font-size: .82rem; color: var(--muted); }
 .event-manage a { color: var(--muted); }
+.event-manage summary { cursor: pointer; }
+.event-manage form { display: grid; gap: .75rem; margin-top: .75rem; }
+.event-manage label { display: grid; gap: .25rem; }
 
 .event-cta {
   position: fixed;

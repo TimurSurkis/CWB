@@ -5,9 +5,17 @@ import pg from 'pg';
 import { dailyMailLimit } from '../lib/local-limits.mjs';
 import { photoName } from '../lib/photo-names.mjs';
 import { pl } from '../lib/pl.js';
+import { deliverTelegram, telegramSender } from './telegram.mjs';
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+db.on('error', error => console.error('Local worker database connection lost', error.code));
+let sendTelegram;
+try {
+  sendTelegram = telegramSender(process.env);
+} catch (error) {
+  console.error(error.message);
+}
 const photosDir = process.env.PHOTOS_DIR || join(process.cwd(), 'data', 'photos');
 const controller = new AbortController();
 process.once('SIGTERM', () => controller.abort());
@@ -45,6 +53,7 @@ async function tick() {
   try {
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock(2661011, 3)');
+    await client.query('DELETE FROM report_rate_entries WHERE expires_at <= clock_timestamp()');
     await client.query(`
       UPDATE mail_jobs j SET details = '{}'::jsonb, finished_at = coalesce(j.finished_at, clock_timestamp())
       FROM email_links l JOIN applications a ON a.id = l.application_id
@@ -130,6 +139,13 @@ try {
       await tick();
     } catch (error) {
       console.error('Local worker tick failed', error);
+    }
+    if (sendTelegram) {
+      try {
+        await deliverTelegram(db, sendTelegram);
+      } catch (error) {
+        console.error('Telegram queue processing failed', error.code);
+      }
     }
     try {
       await wait(2000, undefined, { signal: controller.signal });

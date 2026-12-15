@@ -13,7 +13,7 @@ export default async function Inbox() {
   if (!await isAdmin()) return <Login target="poczta" />;
   const { rows } = await db.query(`
     SELECT id, recipient, kind, details, sent_at FROM mail_jobs
-    WHERE sent_at IS NOT NULL AND details ? 'applicationId' ORDER BY sent_at DESC, id LIMIT 100
+    WHERE sent_at IS NOT NULL AND (details ? 'applicationId' OR kind = 'blocked') ORDER BY sent_at DESC, id LIMIT 100
   `);
   return (
     <section className="narrow">
@@ -25,10 +25,17 @@ export default async function Inbox() {
           <h2>{pl.mail[message.kind]}</h2>
           <p>{pl.moderation.received}: {message.recipient}</p>
           {message.details.reason && message.kind !== 'published' && <p>{message.details.reason}</p>}
+          {message.kind === 'blocked' && (
+            <p>{message.details.endsAt
+              ? `${pl.moderation.blockUntil}: ${dateLabel.format(new Date(message.details.endsAt))}.`
+              : `${pl.moderation.permanentBlock}.`} {pl.mail.blockedHelp}</p>
+          )}
           <div className="actions">
             {message.details.token && <a href={`/potwierdz/${message.details.token}`}>{pl.manage.confirmTitle}</a>}
             {message.kind === 'published' && <Link href={`/wydarzenia/${message.details.eventId ?? message.details.applicationId}`}>{pl.mail.public}</Link>}
-            <Link href={`/zarzadzaj/${message.details.eventId ?? message.details.applicationId}`}>{pl.manage.title}</Link>
+            {message.details.applicationId && (
+              <Link href={`/zarzadzaj/${message.details.eventId ?? message.details.applicationId}`}>{pl.manage.title}</Link>
+            )}
           </div>
         </li>
       ))}</ul> : <p>{pl.moderation.noMail}</p>}

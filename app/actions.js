@@ -95,6 +95,13 @@ export async function signInAdmin(destination, _previous, data) {
   (await cookies()).set(adminCookie, session, cookieOptions(adminAge));
   if (destination === 'poczta') redirect('/admin/poczta');
   if (destination === 'publikujacy') redirect('/admin/publikujacy');
+  if (typeof destination === 'string') {
+    const [section, id, ...extra] = destination.split('/');
+    if (['zgloszenia', 'wydarzenia', 'powiadomienia'].includes(section) &&
+        !extra.length && (id === undefined || isId(id))) {
+      redirect(`/admin/${destination}`);
+    }
+  }
   redirect(isId(destination) ? `/admin/${destination}` : '/admin');
 }
 
