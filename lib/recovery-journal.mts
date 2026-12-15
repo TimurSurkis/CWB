@@ -1,4 +1,4 @@
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { access, mkdir, open, readFile, stat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -10,7 +10,7 @@ export type RecoveryJournalEntry =
   | { action: 'publisher.unblock'; publisher: string; blockId: string; at: string }
   | { action: 'publisher.delete'; publisher: string; publisherId: string; at: string };
 
-export type RecoveryJournalLine = RecoveryJournalEntry & { id: string };
+export type RecoveryJournalLine = RecoveryJournalEntry & { id: string; origin?: 'database' };
 
 const localSecret = 'local-development-recovery-journal-secret';
 
@@ -35,11 +35,15 @@ export function publisherRecoveryKey(email: string) {
   return createHmac('sha256', recoverySecret()).update(email.trim().toLowerCase()).digest('hex');
 }
 
-export async function appendJournal(entry: RecoveryJournalEntry) {
-  const line: RecoveryJournalLine = { id: randomUUID(), ...entry };
+export async function appendJournalLine(line: RecoveryJournalLine) {
+  parseJournal(`${JSON.stringify(line)}\n`);
   const path = recoveryJournalPath();
   await mkdir(dirname(path), { recursive: true });
-  const handle = await open(path, 'a', 0o600);
+  // In production a missing journal is a closed gate, not a new empty log.
+  const flags = process.env.NODE_ENV === 'production'
+    ? constants.O_WRONLY | constants.O_APPEND
+    : 'a';
+  const handle = await open(path, flags, 0o600);
   try {
     await handle.appendFile(`${JSON.stringify(line)}\n`, 'utf8');
     // The action is committed to the database only after this line reaches the disk.
@@ -47,7 +51,6 @@ export async function appendJournal(entry: RecoveryJournalEntry) {
   } finally {
     await handle.close();
   }
-  return line;
 }
 
 export async function readJournal(path = recoveryJournalPath()) {
@@ -73,6 +76,7 @@ export function parseJournal(text: string) {
 function validJournalLine(value: unknown): value is RecoveryJournalLine {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const entry = value as Record<string, unknown>;
+  if (entry.origin !== undefined && entry.origin !== 'database') return false;
   const uuid = (v: unknown) => typeof v === 'string' &&
     /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);
   const date = (v: unknown) => typeof v === 'string' &&

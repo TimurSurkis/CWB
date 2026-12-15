@@ -1,6 +1,7 @@
 import pg from 'pg';
 import { deletePublisherById } from '../lib/publisher-deletion.mts';
-import { appendJournal, publisherRecoveryKey } from '../lib/recovery-journal.mts';
+import { publisherRecoveryKey } from '../lib/recovery-journal.mts';
+import { queueRecoveryEntry } from '../lib/recovery-queue.mts';
 
 const email = process.argv[2]?.trim();
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
@@ -28,7 +29,7 @@ try {
       'SELECT deletion_requested_at FROM publishers WHERE id = $1',
       [publisher.id],
     );
-    await appendJournal({
+    await queueRecoveryEntry(db, {
       action: 'publisher.delete',
       publisher: publisherRecoveryKey(email),
       publisherId: publisher.id,

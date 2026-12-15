@@ -5,7 +5,8 @@ import { hash, monthInSeconds, token } from './access'
 import { createVenue } from './places'
 import { textError, validateContent } from './event-input'
 import { draftLimit, dailyMailLimit, reservedMail } from './local-limits.mts'
-import { appendJournal, assertPublicAccess, publisherRecoveryKey } from './recovery-journal.mts'
+import { assertPublicAccess, publisherRecoveryKey } from './recovery-journal.mts'
+import { queueRecoveryEntry } from './recovery-queue.mts'
 import { pl } from './pl'
 import type { PoolClient } from 'pg'
 import type {
@@ -211,7 +212,7 @@ export function cancelEvent(eventId: string, publisher: Publisher) {
     `, [eventId, publisher.id])
 		if (!cancelled) return { error: 'stale' }
 		await closePendingEdit(client, eventId, `publisher:${publisher.id}`, pl.moderation.cancelledEdit)
-		await appendJournal({ action: 'event.cancel', eventId, at: cancelled.cancelled_at.toISOString() })
+		await queueRecoveryEntry(client, { action: 'event.cancel', eventId, at: cancelled.cancelled_at.toISOString() })
 		return {}
 	})
 }

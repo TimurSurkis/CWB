@@ -1,12 +1,15 @@
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
-import { access, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { access, mkdir, readFile, readdir } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import pg from 'pg';
 import { holdRecoveredActivity, replayEntries } from '../lib/recovery-replay.mts';
 import { parseJournal } from '../lib/recovery-journal.mts';
+import type { RecoveryJournalLine } from '../lib/recovery-journal.mts';
+import { publishRecoveryJournal } from '../lib/recovery-publish.mts';
+import { prepareRecoveryReplay } from '../lib/recovery-merge.mts';
 
 const source = process.env.RESTORE_BACKUP ? resolve(process.env.RESTORE_BACKUP) : null;
 const database = process.env.RESTORE_DATABASE_URL;
@@ -95,15 +98,28 @@ try {
 
   await run('tar', ['-xzf', join(source, manifest.photos.name), '-C', photosDir]);
 
-  await mkdir(dirname(journalTarget), { recursive: true });
-  await writeFile(journalTarget, journal, { mode: 0o600, flag: 'wx' });
-
   await db.query('BEGIN');
   await db.query('SELECT pg_advisory_xact_lock(2661011, 3)');
+  const { rows: queued } = await db.query<{ entry: RecoveryJournalLine }>(
+    'SELECT entry FROM recovery_journal_queue ORDER BY sequence',
+  );
+  const prepared = prepareRecoveryReplay(entries, queued.map(row => row.entry));
   const held = await holdRecoveredActivity(db);
-  const replayed = await replayEntries(db, entries);
+  const replayed = await replayEntries(db, prepared.replay);
+  for (const entry of prepared.replay) {
+    await db.query(
+      'INSERT INTO recovery_journal_queue (id, entry) VALUES ($1, $2)',
+      [entry.id, JSON.stringify(entry)],
+    );
+  }
   await db.query('COMMIT');
-  summary = { ...held, ...replayed, journalEntries: entries.length };
+  // The target stays absent until replay commits; production access must use
+  // this exact path and the environment must remain isolated during restore.
+  await publishRecoveryJournal(
+    journalTarget,
+    Buffer.from(prepared.journal.map(entry => `${JSON.stringify(entry)}\n`).join('')),
+  );
+  summary = { ...held, ...replayed, journalEntries: prepared.journal.length };
   console.log(JSON.stringify({
     ...summary, backup: source, photos: photosDir, journal: journalTarget,
   }));

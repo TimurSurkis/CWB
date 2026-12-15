@@ -2,7 +2,8 @@ import 'server-only';
 import { changeApplication } from './applications';
 import { db } from './db';
 import { pl } from './pl';
-import { appendJournal, publisherRecoveryKey } from './recovery-journal.mts';
+import { publisherRecoveryKey } from './recovery-journal.mts';
+import { queueRecoveryEntry } from './recovery-queue.mts';
 import type { ActionState, Verification } from './event-types';
 
 export async function publishersForModeration() {
@@ -70,7 +71,7 @@ export function blockPublisher(id: string, reason: string, through: string | nul
       await client.query(`
         INSERT INTO mail_jobs (recipient, kind, details) VALUES ($1, 'blocked', $2)
       `, [publisher.email, { blockId: block.id, endsAt: block.ends_at, reason }]);
-    await appendJournal({
+    await queueRecoveryEntry(client, {
       action: 'publisher.block', publisher: recovery, blockId: block.id,
       events: basis.map(row => row.event_id), at: block.created_at.toISOString(),
       endsAt: block.ends_at?.toISOString() ?? null,
@@ -94,7 +95,7 @@ export function liftPublisherBlock(publisherId: string, blockId: string, actor: 
     if (!lifted) return { error: 'stale' };
     const recovery = lifted.recovery_key ?? (lifted.email ? publisherRecoveryKey(lifted.email) : null);
     if (!recovery) throw new Error('Cannot record a block release without a publisher recovery key');
-    await appendJournal({
+    await queueRecoveryEntry(client, {
       action: 'publisher.unblock', publisher: recovery, blockId, at: lifted.lifted_at.toISOString(),
     });
     return {};

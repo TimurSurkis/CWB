@@ -5,6 +5,7 @@ import pg from 'pg';
 import { dailyMailLimit } from '../lib/local-limits.mts';
 import { photoName } from '../lib/photo-names.mts';
 import { pl } from '../lib/pl.ts';
+import { copyQueuedRecoveryEntries } from '../lib/recovery-copy.mts';
 import { deliverTelegram, telegramSender } from './telegram.mts';
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
@@ -272,9 +273,29 @@ async function tick() {
   }
 }
 
+async function copyRecoveryJournal() {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(2661011, 3)');
+    await copyQueuedRecoveryEntries(client);
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 console.log('Local mailbox and expiration worker started');
 try {
   while (!controller.signal.aborted) {
+    try {
+      await copyRecoveryJournal();
+    } catch (error) {
+      console.error('Recovery journal copy failed', error instanceof Error ? error.message : 'unknown error');
+    }
     try {
       await tick();
     } catch (error) {
