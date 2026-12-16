@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily backup of Wydarzenia w Kielcach
+
+[Timer]
+OnCalendar=*-*-* 03:17:00 Europe/Warsaw
+Persistent=true
+Unit=cwb-backup.service
+
+[Install]
+WantedBy=timers.target

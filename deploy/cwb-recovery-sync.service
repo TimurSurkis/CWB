@@ -1,0 +1,21 @@
+[Unit]
+Description=Wydarzenia w Kielcach - recovery journal sync
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=cwb
+Group=cwb
+WorkingDirectory=/srv/cwb
+EnvironmentFile=/etc/cwb/cwb.env
+ExecStart=/usr/bin/npm run recovery:sync -- --watch
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=full
+
+[Install]
+WantedBy=multi-user.target
