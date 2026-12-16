@@ -19,6 +19,7 @@
     "delete:publisher": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/delete-publisher.mts",
     "backup": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/backup.mts",
     "restore": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/restore.mts",
+    "recovery:sync": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/sync-recovery.mts",
     "worker:local": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/worker-local.mts"
   },
   "dependencies": {

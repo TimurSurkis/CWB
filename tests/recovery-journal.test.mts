@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import { appendJournalLine, parseJournal } from '../lib/recovery-journal.mts';
 import { publishRecoveryJournal } from '../lib/recovery-publish.mts';
 import { prepareRecoveryReplay } from '../lib/recovery-merge.mts';
+import { buildRecoveryIndex, verifyRecoveryJournalIndex } from '../lib/recovery-remote.mts';
 import type { RecoveryJournalLine } from '../lib/recovery-journal.mts';
 
 const id = randomUUID();
@@ -26,6 +27,7 @@ test('rejects truncated, unknown and malformed entries', () => {
   assert.throws(() => parseJournal(line({ id, action: 'event.visibility', eventId, at, visible: 'false' })));
   assert.throws(() => parseJournal(line({ id, action: 'publisher.block', at, publisher: 'bad', blockId: id, events: [], endsAt: null })));
   assert.throws(() => parseJournal(line({ id, action: 'event.cancel', eventId, at: '2026-02-30T12:00:00.000Z' })));
+  assert.throws(() => parseJournal(line({ id, action: 'event.cancel', eventId, at, email: 'private@example.test' })));
 });
 
 test('publishes the complete journal without overwriting an existing file', async () => {
@@ -73,4 +75,22 @@ test('recovery replays only actions newer than the database backup', () => {
   assert.deepEqual(prepareRecoveryReplay([], [saved]), { journal: [saved], replay: [] });
   assert.throws(() => prepareRecoveryReplay([{ id, action: 'event.cancel', eventId, at }], []));
   assert.throws(() => prepareRecoveryReplay([later], [saved]));
+});
+
+test('journal index detects an older or altered journal', () => {
+  const first: RecoveryJournalLine = { id, origin: 'database', action: 'event.cancel', eventId, at };
+  const second: RecoveryJournalLine = {
+    id: randomUUID(), origin: 'database', action: 'event.visibility', eventId, visible: false, at,
+  };
+  const journal = Buffer.from(line(first) + line(second));
+  const index = buildRecoveryIndex(journal).toString('utf8');
+  assert.deepEqual(verifyRecoveryJournalIndex(journal, index), [first, second]);
+  const extra = Buffer.concat([journal, Buffer.from(line({
+    id: randomUUID(), origin: 'database', action: 'event.cancel', eventId: randomUUID(), at,
+  }))]);
+  assert.equal(verifyRecoveryJournalIndex(extra, index).length, 3);
+  assert.throws(() => verifyRecoveryJournalIndex(Buffer.from(line(first)), index), /older/);
+  assert.throws(() => verifyRecoveryJournalIndex(Buffer.from(journal.toString().replace(eventId, randomUUID())), index));
+  assert.throws(() => verifyRecoveryJournalIndex(Buffer.from(''), index));
+  assert.equal(verifyRecoveryJournalIndex(Buffer.from(''), buildRecoveryIndex(Buffer.from('')).toString('utf8')).length, 0);
 });

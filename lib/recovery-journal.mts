@@ -46,7 +46,7 @@ export async function appendJournalLine(line: RecoveryJournalLine) {
   const handle = await open(path, flags, 0o600);
   try {
     await handle.appendFile(`${JSON.stringify(line)}\n`, 'utf8');
-    // The action is committed to the database only after this line reaches the disk.
+    // The action was committed before the worker copied this record.
     await handle.sync();
   } finally {
     await handle.close();
@@ -77,6 +77,16 @@ function validJournalLine(value: unknown): value is RecoveryJournalLine {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const entry = value as Record<string, unknown>;
   if (entry.origin !== undefined && entry.origin !== 'database') return false;
+  const keysForAction: Record<string, string[]> = {
+    'event.cancel': ['eventId'],
+    'event.visibility': ['eventId', 'visible'],
+    'publisher.block': ['publisher', 'blockId', 'events', 'endsAt'],
+    'publisher.unblock': ['publisher', 'blockId'],
+    'publisher.delete': ['publisher', 'publisherId'],
+  };
+  if (typeof entry.action !== 'string' || !keysForAction[entry.action]) return false;
+  const allowed = new Set(['id', 'origin', 'action', 'at', ...keysForAction[entry.action]]);
+  if (Object.keys(entry).some(key => !allowed.has(key))) return false;
   const uuid = (v: unknown) => typeof v === 'string' &&
     /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(v);
   const date = (v: unknown) => typeof v === 'string' &&

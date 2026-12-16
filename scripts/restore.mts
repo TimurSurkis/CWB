@@ -9,6 +9,7 @@ import { holdRecoveredActivity, replayEntries } from '../lib/recovery-replay.mts
 import { parseJournal } from '../lib/recovery-journal.mts';
 import type { RecoveryJournalLine } from '../lib/recovery-journal.mts';
 import { publishRecoveryJournal } from '../lib/recovery-publish.mts';
+import { verifyRecoveryJournalIndex } from '../lib/recovery-remote.mts';
 import { prepareRecoveryReplay } from '../lib/recovery-merge.mts';
 
 const source = process.env.RESTORE_BACKUP ? resolve(process.env.RESTORE_BACKUP) : null;
@@ -17,12 +18,14 @@ const dumpDatabase = process.env.RESTORE_DUMP_DATABASE_URL || database;
 const photosDir = process.env.RESTORE_PHOTOS_DIR ? resolve(process.env.RESTORE_PHOTOS_DIR) : null;
 const journalTarget = process.env.RESTORE_JOURNAL_PATH ? resolve(process.env.RESTORE_JOURNAL_PATH) : null;
 const journalSource = process.env.RESTORE_JOURNAL_SOURCE ? resolve(process.env.RESTORE_JOURNAL_SOURCE) : null;
+const journalIndex = process.env.RESTORE_JOURNAL_INDEX ? resolve(process.env.RESTORE_JOURNAL_INDEX) : null;
 
 if (!source) throw new Error('RESTORE_BACKUP is required (a directory produced by npm run backup)');
 if (!database) throw new Error('RESTORE_DATABASE_URL is required');
 if (!photosDir) throw new Error('RESTORE_PHOTOS_DIR is required');
 if (!journalTarget) throw new Error('RESTORE_JOURNAL_PATH is required');
 if (!journalSource) throw new Error('RESTORE_JOURNAL_SOURCE must point to the complete current journal');
+if (!journalIndex) throw new Error('RESTORE_JOURNAL_INDEX must point to the matching index from external storage');
 if (journalTarget === journalSource) throw new Error('Journal source and target must be different files');
 
 function run(command: string, args: string[]) {
@@ -72,7 +75,7 @@ for (const part of [manifest.database, manifest.photos, manifest.journal]) {
 const snapshot = await readFile(join(source, manifest.journal.name));
 const journal = await readFile(journalSource);
 parseJournal(snapshot.toString('utf8'));
-const entries = parseJournal(journal.toString('utf8'));
+const entries = verifyRecoveryJournalIndex(journal, await readFile(journalIndex, 'utf8'));
 if (!journal.subarray(0, snapshot.length).equals(snapshot)) {
   throw new Error('Current journal does not contain the backup journal as a prefix');
 }
