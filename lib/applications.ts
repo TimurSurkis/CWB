@@ -36,9 +36,11 @@ async function mayRequestLink(client: PoolClient, email: string | null) {
         AND created_at > now() - interval '1 minute') AS minute,
       count(*) FILTER (WHERE kind IN ('confirm', 'manage') AND recipient = $1
         AND created_at > now() - interval '1 hour') AS hour,
-      count(*) FILTER (WHERE finished_at IS NULL OR sent_at > now() - interval '24 hours') AS day
+      count(*) FILTER (WHERE finished_at IS NULL OR sent_at > now() - interval '24 hours'
+        OR unknown_at > now() - interval '24 hours') AS day
     FROM mail_jobs
-    WHERE created_at > now() - interval '1 hour' OR finished_at IS NULL OR sent_at > now() - interval '24 hours'
+    WHERE created_at > now() - interval '1 hour' OR finished_at IS NULL
+      OR sent_at > now() - interval '24 hours' OR unknown_at > now() - interval '24 hours'
   `,
 		[email],
 	)

@@ -156,5 +156,13 @@ export const pl = {
     blocked: 'Konto publikującego zostało zablokowane',
     blockedHelp: 'Zgłoszenia i zmiany oczekujące na moderację zostały zamknięte.',
     local: 'Wiadomości testowe trafiają tylko tutaj. Odśwież stronę, aby sprawdzić nowe wiadomości.',
+    confirmIntro: 'Kliknij poniższy link, aby potwierdzić zgłoszenie:',
+    manageIntro: 'Kliknij poniższy link, aby zarządzać wydarzeniem:',
+    publicCard: 'Publiczna karta wydarzenia',
+    managePage: 'Strona zarządzania',
+    reason: 'Powód',
+    linkNotice: 'Link jest jednorazowy i wygasa po godzinie.',
+    blockedUntil: 'Blokada do',
+    permanentBlock: 'Blokada bezterminowa.',
   },
 };

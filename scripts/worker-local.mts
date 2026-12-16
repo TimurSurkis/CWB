@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import pg from 'pg';
 import { dailyMailLimit } from '../lib/local-limits.mts';
+import { deliverMail } from '../lib/mail-delivery.mts';
+import { mailSender } from '../lib/mail.mts';
 import { photoName } from '../lib/photo-names.mts';
 import { pl } from '../lib/pl.ts';
 import { copyQueuedRecoveryEntries } from '../lib/recovery-copy.mts';
@@ -18,6 +20,13 @@ try {
   console.error(error instanceof Error ? error.message : 'Invalid Telegram configuration');
   sendTelegram = null;
 }
+let sendMail: ReturnType<typeof mailSender>;
+try {
+  sendMail = mailSender(process.env);
+} catch (error) {
+  console.error(error instanceof Error ? error.message : 'Invalid email configuration');
+  sendMail = null;
+}
 const photosDir = process.env.PHOTOS_DIR || join(process.cwd(), 'data', 'photos');
 const controller = new AbortController();
 process.once('SIGTERM', () => controller.abort());
@@ -28,13 +37,19 @@ let lastStatusAt = 0;
 
 async function logStatus() {
   const { rows: [status] } = await db.query<{
-    letters: number; notices: number; sent: number; stuck: number;
+    letters: number; notices: number; sent: number; used: number; failed: number; stuck: number;
     telegram: number; telegram_retrying: number; pending: number;
   }>(`
     SELECT
       count(*) FILTER (WHERE finished_at IS NULL AND kind IN ('confirm', 'manage'))::int AS letters,
       count(*) FILTER (WHERE finished_at IS NULL AND kind NOT IN ('confirm', 'manage'))::int AS notices,
       count(*) FILTER (WHERE sent_at > clock_timestamp() - interval '24 hours')::int AS sent,
+      count(*) FILTER (
+        WHERE sent_at > clock_timestamp() - interval '24 hours'
+          OR unknown_at > clock_timestamp() - interval '24 hours'
+          OR (attempt_started_at IS NOT NULL AND attempt_started_at > clock_timestamp() - interval '24 hours')
+      )::int AS used,
+      count(*) FILTER (WHERE failed_at > clock_timestamp() - interval '24 hours')::int AS failed,
       count(*) FILTER (WHERE finished_at IS NULL AND created_at <= clock_timestamp() - interval '1 hour')::int AS stuck,
       (SELECT count(*)::int FROM telegram_jobs WHERE finished_at IS NULL) AS telegram,
       (SELECT count(*)::int FROM telegram_jobs WHERE finished_at IS NULL AND attempts > 0) AS telegram_retrying,
@@ -44,12 +59,12 @@ async function logStatus() {
   const metrics = {
     letters: status.letters, notices: status.notices, sent: status.sent,
     pendingApplications: status.pending, telegram: status.telegram, telegramRetrying: status.telegram_retrying,
-    mailLimitReached: status.sent >= dailyMailLimit, stuckMail: status.stuck,
+    mailLimitReached: status.used >= dailyMailLimit, stuckMail: status.stuck, failedMail: status.failed,
   };
   const serialized = JSON.stringify(metrics);
   if (serialized === lastStatus) return;
   lastStatus = serialized;
-  const failed = status.stuck > 0 || status.telegram_retrying > 0 || status.sent >= dailyMailLimit;
+  const failed = status.stuck > 0 || status.failed > 0 || status.telegram_retrying > 0 || status.used >= dailyMailLimit;
   (failed ? console.warn : console.log)(JSON.stringify({ at: new Date().toISOString(), event: 'worker.status', ...metrics }));
 }
 
@@ -127,20 +142,6 @@ async function tick() {
         (j.finished_at IS NULL AND j.created_at <= clock_timestamp() - interval '24 hours')
       )
     `);
-    await client.query(`
-      WITH selected AS (
-        SELECT id FROM mail_jobs WHERE finished_at IS NULL
-        ORDER BY (kind NOT IN ('confirm', 'manage')) DESC, created_at, id
-        LIMIT (
-          SELECT greatest($1::bigint - count(*), 0) FROM mail_jobs WHERE sent_at > clock_timestamp() - interval '24 hours'
-        )
-      ), delivered AS (
-        UPDATE mail_jobs j SET finished_at = statement_timestamp(), sent_at = statement_timestamp()
-        FROM selected s WHERE s.id = j.id RETURNING j.link_id, j.sent_at
-      )
-      UPDATE email_links l SET activated_at = d.sent_at
-      FROM delivered d WHERE l.id = d.link_id
-    `, [dailyMailLimit]);
     await client.query('DELETE FROM publisher_sessions WHERE expires_at <= clock_timestamp()');
     await client.query("DELETE FROM mail_jobs WHERE finished_at < now() - interval '7 days'");
     await client.query(`
@@ -288,7 +289,7 @@ async function copyRecoveryJournal() {
   }
 }
 
-console.log('Local mailbox and expiration worker started');
+console.log('Background worker started');
 try {
   while (!controller.signal.aborted) {
     try {
@@ -300,6 +301,21 @@ try {
       await tick();
     } catch (error) {
       console.error('Local worker tick failed', error);
+    }
+    if (sendMail) {
+      try {
+        await deliverMail(db, sendMail, {
+          onAttempt(job, result) {
+            if (!result.ok) console.warn(JSON.stringify({
+              at: new Date().toISOString(), event: 'worker.mail', jobId: job.id, kind: job.kind,
+              attempt: job.attempts, retry: result.retry, unknown: Boolean(result.unknown),
+              error: result.error ?? 'unknown',
+            }));
+          },
+        });
+      } catch (error) {
+        console.error('Mail queue processing failed', error instanceof Error && 'code' in error ? error.code : undefined);
+      }
     }
     if (sendTelegram) {
       try {
