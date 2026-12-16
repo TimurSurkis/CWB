@@ -5,9 +5,11 @@ import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
 import { parseJournal, recoveryJournalPath } from '../lib/recovery-journal.mts';
+import { syncBackupRemote, validateBackupRemote } from '../lib/backup-remote.mts';
 
 const database = process.env.DUMP_DATABASE_URL || process.env.DATABASE_URL;
 const backupRoot = process.env.BACKUP_DIR ? resolve(process.env.BACKUP_DIR) : null;
+const backupRemote = process.env.BACKUP_REMOTE ? validateBackupRemote(process.env.BACKUP_REMOTE) : null;
 const photosDir = resolve(process.env.PHOTOS_DIR || join(process.cwd(), 'data', 'photos'));
 const keep = Number(process.env.BACKUP_KEEP || 7);
 
@@ -92,7 +94,12 @@ try {
   await writeFile(join(temporary, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
   await rename(temporary, target);
   const kept = await rotate();
-  console.log(JSON.stringify({ backup: target, kept }));
+  const remote = backupRemote
+    ? await syncBackupRemote({ sourceDir: target, stamp, remoteRoot: backupRemote, keep })
+    : null;
+  console.log(JSON.stringify({
+    backup: target, kept, ...(remote ? { remote: remote.target, remoteRemoved: remote.removed } : {}),
+  }));
 } catch (error) {
   await rm(temporary, { recursive: true, force: true });
   throw error;

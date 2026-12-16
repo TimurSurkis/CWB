@@ -10,7 +10,7 @@
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "typecheck": "next typegen && tsc --noEmit",
-    "test:recovery": "node --experimental-strip-types --test tests/recovery-journal.test.mts",
+    "test:recovery": "node --experimental-strip-types --test tests/recovery-journal.test.mts tests/backup-remote.test.mts",
     "start": "next start --hostname 127.0.0.1",
     "db:migrate": "node --experimental-strip-types --env-file-if-exists=.env.local scripts/migrate.mts",
     "prg:fetch": "python3 scripts/fetch-prg.py",
