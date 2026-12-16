@@ -1,7 +1,11 @@
 import 'server-only';
-import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { db } from './db';
+import {
+  adminIdentityForSession, googleAdminConfig, normalizeAdminEmail,
+  readAdminSession, signAdminSession, type AdminIdentity, type AdminSession,
+} from './admin-auth.mts';
 import type { Publisher } from './event-types';
 
 export const publisherCookie = 'cwb_publisher';
@@ -38,8 +42,12 @@ export function localAdminEnabled() {
   return Boolean(localPassword());
 }
 
-function signAdmin(value: string, password: string, epoch: string) {
-  return createHmac('sha256', password).update(`cwb-admin:${epoch}:${value}`).digest('hex');
+export function googleAdminEnabled() {
+  return googleAdminConfig(process.env) !== null;
+}
+
+export function adminLoginEnabled() {
+  return localAdminEnabled() || googleAdminEnabled();
 }
 
 async function adminSessionEpoch() {
@@ -49,20 +57,46 @@ async function adminSessionEpoch() {
   return rows[0]?.value ?? 'initial';
 }
 
+async function createSignedAdminSession(session: Omit<AdminSession, 'expires'>, secret: string) {
+  const expires = Date.now() + adminAge * 1000;
+  return signAdminSession({ ...session, expires, nonce: token() }, secret, await adminSessionEpoch());
+}
+
 export async function createAdminSession(password: string) {
   const expected = localPassword();
   if (!expected || !timingSafeEqual(Buffer.from(hash(password)), Buffer.from(hash(expected)))) return null;
-  const expires = Date.now() + adminAge * 1000;
-  const value = `${expires}.${token()}`;
-  return `${value}.${signAdmin(value, expected, await adminSessionEpoch())}`;
+  return createSignedAdminSession({ method: 'local', email: null }, expected);
+}
+
+export async function createGoogleAdminSession(email: string) {
+  const config = googleAdminConfig(process.env);
+  if (!config) return null;
+  const normalized = normalizeAdminEmail(email);
+  if (!config.adminEmails.includes(normalized)) return null;
+  return createSignedAdminSession({ method: 'google', email: normalized }, config.sessionSecret);
+}
+
+export async function currentAdmin(): Promise<AdminIdentity | null> {
+  const value = (await cookies()).get(adminCookie)?.value;
+  if (!value) return null;
+  const epoch = await adminSessionEpoch();
+  const password = localPassword();
+  if (password) {
+    const session = readAdminSession(value, password, epoch, 'local');
+    const identity = session ? adminIdentityForSession(session) : null;
+    if (identity) return identity;
+  }
+  const config = googleAdminConfig(process.env);
+  if (config) {
+    const session = readAdminSession(value, config.sessionSecret, epoch, 'google');
+    if (session?.email && config.adminEmails.includes(session.email)) {
+      const identity = adminIdentityForSession(session);
+      if (identity) return identity;
+    }
+  }
+  return null;
 }
 
 export async function isAdmin() {
-  const password = localPassword();
-  if (!password) return false;
-  const value = (await cookies()).get(adminCookie)?.value ?? '';
-  if (!/^\d{13}\.[A-Za-z0-9_-]{43}\.[0-9a-f]{64}$/.test(value)) return false;
-  const [expires, nonce, signature] = value.split('.');
-  return Number(expires) > Date.now() &&
-    timingSafeEqual(Buffer.from(signature), Buffer.from(signAdmin(`${expires}.${nonce}`, password, await adminSessionEpoch())));
+  return Boolean(await currentAdmin());
 }

@@ -3,7 +3,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import {
-  adminAge, adminCookie, cookieOptions, createAdminSession, isAdmin, isId, isToken,
+  adminAge, adminCookie, cookieOptions, createAdminSession, currentAdmin, isAdmin, isId, isToken,
   monthInSeconds, publisherCookie, publisherSession,
 } from '../lib/access';
 import { cancelEvent as cancelPublishedEvent, changePublisherVerification, confirmLink, defaultReason, requestLink, resolveApplication, submitApplication, submitEdit as submitEditApplication } from '../lib/applications';
@@ -117,13 +117,14 @@ export async function setPublisherVerification(id: string, verification: string)
 }
 
 export async function moderateEvent(id: string, _previous: ActionState, data: FormData): Promise<ActionState> {
-  if (!isId(id) || !await isAdmin()) return { error: 'denied' };
+  const admin = await currentAdmin();
+  if (!isId(id) || !admin) return { error: 'denied' };
   const outcome = readText(data, 'outcome');
   if (outcome !== 'published' && outcome !== 'rejected') return { error: 'stale' };
   const reason = readText(data, 'reason');
   if (reason.length > 500) return { errors: { reason: 'tooLong' } };
   if (outcome === 'rejected' && !reason) return { errors: { reason: 'required' } };
-  const result = await resolveApplication(id, outcome, reason || defaultReason);
+  const result = await resolveApplication(id, outcome, reason || defaultReason, undefined, admin.actor);
   if (result.error || result.errors) return result;
   redirect(`/admin/${id}`);
 }

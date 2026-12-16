@@ -2,14 +2,15 @@
 
 import { Temporal } from '@js-temporal/polyfill';
 import { redirect } from 'next/navigation';
-import { isAdmin, isId } from '../../../lib/access';
+import { currentAdmin, isId } from '../../../lib/access';
 import { readText } from '../../../lib/event-input';
 import { blockPublisher, liftPublisherBlock } from '../../../lib/publisher-blocks';
 import type { ActionState } from '../../../lib/event-types';
 
 export async function submitPublisherBlock(id: string, blockId: string | null, _previous: ActionState, data: FormData): Promise<ActionState> {
-  if (!isId(id) || !await isAdmin()) return { error: 'denied' };
-  const actor = 'local-admin';
+  const admin = await currentAdmin();
+  if (!isId(id) || !admin) return { error: 'denied' };
+  const actor = admin.actor;
   let result;
   if (blockId) {
     if (!isId(blockId)) return { error: 'stale' };

@@ -131,6 +131,9 @@ export const pl = {
   },
   moderation: {
     login: 'Zaloguj się do moderacji', password: 'Hasło lokalne', signIn: 'Zaloguj się',
+    googleSignIn: 'Zaloguj się przez Google',
+    oauthDenied: 'Nie udało się zalogować. To konto Google nie ma dostępu do moderacji lub logowanie zostało przerwane.',
+    tryAgain: 'Wróć do logowania',
     empty: 'Brak zgłoszeń do rozpatrzenia.', approve: 'Opublikuj', reject: 'Odrzuć',
     defaultApproval: 'Zgłoszenie spełnia zasady publikacji.',
     expired: 'Wydarzenie zakończyło się przed decyzją moderatora.',

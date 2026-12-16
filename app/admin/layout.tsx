@@ -1,7 +1,9 @@
 import { notFound } from 'next/navigation';
-import { localAdminEnabled } from '../../lib/access';
+import { adminLoginEnabled } from '../../lib/access';
+
+export const dynamic = 'force-dynamic';
 
 export default function AdminLayout({ children }: LayoutProps<'/admin'>) {
-  if (!localAdminEnabled()) notFound();
+  if (!adminLoginEnabled()) notFound();
   return children;
 }

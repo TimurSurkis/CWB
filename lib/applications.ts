@@ -5,6 +5,7 @@ import { hash, monthInSeconds, token } from './access'
 import { createVenue } from './places'
 import { textError, validateContent } from './event-input'
 import { draftLimit, dailyMailLimit, reservedMail } from './local-limits.mts'
+import { isAdminActor, localAdminActor } from './admin-auth.mts'
 import { assertPublicAccess, publisherRecoveryKey } from './recovery-journal.mts'
 import { queueRecoveryEntry } from './recovery-queue.mts'
 import { pl } from './pl'
@@ -338,8 +339,8 @@ export function requestLink(id: string, email: string) {
 	})
 }
 
-export function resolveApplication(id: string, outcome: Outcome, reason: string, publisher?: Publisher) {
-	const actor = publisher ? `publisher:${publisher.id}` : 'local-admin'
+export function resolveApplication(id: string, outcome: Outcome, reason: string, publisher?: Publisher, adminActor?: string) {
+	const actor = publisher ? `publisher:${publisher.id}` : adminActor ?? localAdminActor
 	return changeApplication(client => decideApplication(client, id, outcome, reason, actor, publisher))
 }
 
@@ -397,7 +398,7 @@ async function decideApplication(client: PoolClient, id: string, outcome: Outcom
 				'UPDATE events SET published_version_id = $2 WHERE id = $1',
 				[entry.event_id ?? id, version.id],
 			)
-			if (actor === 'local-admin' && !entry.published_version_id) {
+			if (isAdminActor(actor) && !entry.published_version_id) {
 				await client.query(`
           UPDATE publishers SET manual_publications = manual_publications + 1,
             verification = CASE WHEN verification = 'unverified' AND manual_publications = 4

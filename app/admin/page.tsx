@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { isAdmin, localAdminEnabled } from '../../lib/access';
+import { adminLoginEnabled, isAdmin } from '../../lib/access';
 import { db } from '../../lib/db';
 import { pl } from '../../lib/pl';
 import Login from './login';
@@ -8,7 +8,7 @@ import Login from './login';
 export const dynamic = 'force-dynamic';
 
 export default async function Admin() {
-  if (!localAdminEnabled()) notFound();
+  if (!adminLoginEnabled()) notFound();
   if (!await isAdmin()) return <Login />;
   const { rows } = await db.query<{ id: string; title: string | null }>(`
     SELECT id, content->>'title' AS title FROM applications WHERE status = 'pending'

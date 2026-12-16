@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { isAdmin, isId, localAdminEnabled } from '../../../lib/access';
+import { adminLoginEnabled, isAdmin, isId } from '../../../lib/access';
 import { applicationForAdmin } from '../../../lib/applications';
 import { pl } from '../../../lib/pl';
 import { moderateEvent } from '../../actions';
@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function Application({ params }: PageProps<'/admin/[id]'>) {
   const { id } = await params;
-  if (!localAdminEnabled() || !isId(id)) notFound();
+  if (!adminLoginEnabled() || !isId(id)) notFound();
   if (!await isAdmin()) return <Login target={id} />;
   const entry = await applicationForAdmin(id);
   if (!entry) notFound();

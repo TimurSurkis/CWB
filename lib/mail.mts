@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { parseAppUrl } from './app-url.mts';
 import { pl } from './pl.ts';
 
 export type MailKind = 'confirm' | 'manage' | 'published' | 'rejected' | 'expired' | 'blocked';
@@ -48,19 +49,11 @@ export type MailMessage = {
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 
 function appUrl(value: string | undefined, production: boolean) {
-  if (!value) throw new Error('APP_URL is required to send email');
-  let url: URL;
   try {
-    url = new URL(value);
-  } catch {
-    throw new Error('APP_URL must be a valid address');
+    return parseAppUrl(value, production);
+  } catch (error) {
+    throw new Error(error instanceof Error && error.message === 'APP_URL is required' ? 'APP_URL is required to send email' : error instanceof Error ? error.message : 'Invalid APP_URL');
   }
-  if (url.username || url.password) throw new Error('APP_URL must not contain credentials');
-  if (production ? url.protocol !== 'https:' : !['http:', 'https:'].includes(url.protocol)) {
-    throw new Error(production ? 'APP_URL must use HTTPS in production' : 'APP_URL must use HTTP or HTTPS');
-  }
-  url.pathname = url.pathname.replace(/\/+$/, '');
-  return url.toString().replace(/\/$/, '');
 }
 
 export function smtpConfig(env: Record<string, string | undefined>): SmtpConfig | null {

@@ -1,17 +1,18 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { isAdmin, isId } from '../../../../lib/access';
+import { currentAdmin, isId } from '../../../../lib/access';
 import { readText } from '../../../../lib/event-input';
 import { changeEventVisibility, revokeManualViolation } from '../../../../lib/event-visibility';
 import type { ActionState } from '../../../../lib/event-types';
 
 export async function submitVisibility(id: string, reportId: string | null, _previous: ActionState, data: FormData): Promise<ActionState> {
-  if (!isId(id) || !await isAdmin()) return { error: 'denied' };
+  const admin = await currentAdmin();
+  if (!isId(id) || !admin) return { error: 'denied' };
   const outcome = data.get('outcome');
   if (outcome !== 'hide' && outcome !== 'restore' && outcome !== 'revoke') return { error: 'stale' };
 
-  const actor = 'local-admin';
+  const actor = admin.actor;
   let result;
   if (outcome === 'revoke') {
     const decisionId = readText(data, 'decisionId');

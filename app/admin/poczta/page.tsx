@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { isAdmin, localAdminEnabled } from '../../../lib/access';
+import { adminLoginEnabled, isAdmin } from '../../../lib/access';
 import { db } from '../../../lib/db';
 import { dateLabel } from '../../../lib/event-input';
 import { pl } from '../../../lib/pl';
@@ -19,7 +19,7 @@ type MailJob = {
 };
 
 export default async function Inbox() {
-  if (!localAdminEnabled()) notFound();
+  if (!adminLoginEnabled()) notFound();
   if (!await isAdmin()) return <Login target="poczta" />;
   const { rows } = await db.query<MailJob>(`
     SELECT id, recipient, kind, details, sent_at FROM mail_jobs
