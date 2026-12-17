@@ -13,8 +13,9 @@ export const pl = {
   theme: { toDark: 'Włącz ciemny motyw', toLight: 'Włącz jasny motyw' },
   adminNav: { queue: 'Kolejka', reports: 'Zgłoszenia', events: 'Wydarzenia', publishers: 'Publikujący' },
   adminQueue: {
-    title: 'Kolejka moderacji', pending: 'Oczekujące', history: 'Historia',
-    new: 'Nowa', edit: 'Edycja', outside: 'Miejsce spoza PRG',
+    title: 'Kolejka moderacji', historyTitle: 'Historia moderacji', pending: 'Oczekujące', history: 'Historia',
+    closed: 'Zamknięte', new: 'Nowa', edit: 'Edycja', outside: 'Miejsce spoza PRG',
+    verifyAddress: 'Weryfikacja adresu',
     check: 'Sprawdź', back: 'Wróć do kolejki', emptyHistory: 'Brak decyzji w historii.',
   },
   feed: {

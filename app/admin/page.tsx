@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { adminLoginEnabled, isAdmin } from '../../lib/access';
-import { adminShortCode, moderationHistory, moderationQueue } from '../../lib/admin-overview';
+import { moderationHistory, moderationQueue } from '../../lib/admin-overview';
 import { pl } from '../../lib/pl';
 import { ChevronRightIcon } from '../ui/icons';
 import Login from './login';
@@ -18,8 +18,9 @@ export default async function Admin({ searchParams }: PageProps<'/admin'>) {
   if (!await isAdmin()) return <Login />;
   const { historia } = await searchParams;
   const showHistory = historia === '1';
-  const items = showHistory ? await moderationHistory() : await moderationQueue();
-  const count = items.length;
+  const history = showHistory ? await moderationHistory() : [];
+  const queue = showHistory ? [] : await moderationQueue();
+  const count = history.length + queue.length;
 
   return (
     <>
@@ -33,68 +34,62 @@ export default async function Admin({ searchParams }: PageProps<'/admin'>) {
       </nav>
       <section className="admin-queue">
         <div className="admin-title-row">
-          <h1>{pl.adminQueue.title}</h1>
+          <h1>{showHistory ? pl.adminQueue.historyTitle : pl.adminQueue.title}</h1>
           <span className="admin-count" aria-label={`${count}`}>{count}</span>
         </div>
-        {items.length ? (
-          <ul className="admin-list">
-            {showHistory ? (items as Awaited<ReturnType<typeof moderationHistory>>).map(item => (
-              <li key={item.id}>
-                <Link className="admin-card" href={`/admin/${item.id}`}>
-                  <div className="admin-card__main">
-                    <div className="admin-card__top">
-                      <span className="admin-pill">{pl.status[item.status]}</span>
-                      <span className="admin-code">{adminShortCode(item.id)}</span>
-                    </div>
-                    <h2>{item.title ?? pl.status[item.status]}</h2>
-                    <p className="admin-card__meta">
-                      <time className="admin-card__date" dateTime={new Date(item.decided_at).toISOString()}>
-                        {queueDate.format(new Date(item.decided_at))}
-                      </time>
-                      {item.reason && <> · {item.reason}</>}
-                    </p>
-                  </div>
-                  <div className="admin-card__foot">
-                    <span className="admin-card__organizer">{item.organizer || item.venue || '—'}</span>
-                    <span className="admin-card__check">
-                      {pl.adminQueue.check} <ChevronRightIcon size={15} />
-                    </span>
-                  </div>
-                </Link>
-              </li>
-            )) : (items as Awaited<ReturnType<typeof moderationQueue>>).map(item => {
-              const badge = item.edit ? pl.adminQueue.edit
-                : item.kind === 'prg' ? pl.adminQueue.new : pl.adminQueue.outside;
-              return (
-                <li key={item.id}>
-                  <Link className="admin-card" href={`/admin/${item.id}`}>
-                    <div className="admin-card__main">
-                      <div className="admin-card__top">
-                        <span className="admin-pill">{badge}</span>
-                        <span className="admin-code">{adminShortCode(item.id)}</span>
-                      </div>
-                      <h2>{item.title ?? pl.status.pending}</h2>
-                      <p className="admin-card__meta">
-                        <time className="admin-card__date" dateTime={new Date(item.starts_at).toISOString()}>
-                          {queueDate.format(new Date(item.starts_at))}
+        {showHistory ? (
+          history.length ? (
+            <ul className="admin-history">
+              {history.map(item => (
+                <li key={item.id} className="admin-history__item">
+                  <Link className="admin-history__link" href={`/admin/${item.id}`}>
+                    <div className="admin-history__main">
+                      <div className="admin-history__top">
+                        <span className={`admin-history__status is-${item.status}`}>
+                          {item.status === 'expired' ? pl.adminQueue.closed : pl.status[item.status]}
+                        </span>
+                        <time className="admin-history__date" dateTime={new Date(item.decided_at).toISOString()}>
+                          {queueDate.format(new Date(item.decided_at))}
                         </time>
-                        {item.venue && <> · {item.venue}</>}
-                      </p>
+                      </div>
+                      {item.title && <h2 className="admin-history__title">{item.title}</h2>}
+                      {item.organizer && <p className="admin-history__organizer">{item.organizer}</p>}
+                      {item.status !== 'published' && item.reason && (
+                        <p className="admin-history__reason">{item.reason}</p>
+                      )}
                     </div>
-                    <div className="admin-card__foot">
-                      <span className="admin-card__organizer">{item.organizer || '—'}</span>
-                      <span className="admin-card__check">
-                        {pl.adminQueue.check} <ChevronRightIcon size={15} />
-                      </span>
-                    </div>
+                    <ChevronRightIcon size={17} className="admin-history__arrow" />
                   </Link>
                 </li>
-              );
-            })}
+              ))}
+            </ul>
+          ) : <p className="admin-empty">{pl.adminQueue.emptyHistory}</p>
+        ) : queue.length ? (
+          <ul className="admin-list">
+            {queue.map(item => (
+              <li key={item.id}>
+                <Link className="queue-card" href={`/admin/${item.id}`}>
+                  <div className="queue-card__body">
+                    <div className="queue-card__badges">
+                      <span className="admin-pill">{item.edit ? pl.adminQueue.edit : pl.adminQueue.new}</span>
+                      {item.kind !== 'prg' && (
+                        <span className="queue-card__verify">{pl.adminQueue.verifyAddress}</span>
+                      )}
+                    </div>
+                    <h2 className="queue-card__title">{item.title ?? pl.status.pending}</h2>
+                    <p className="queue-card__date">
+                      <time dateTime={new Date(item.starts_at).toISOString()}>
+                        {queueDate.format(new Date(item.starts_at))}
+                      </time>
+                    </p>
+                    {item.organizer && <p className="queue-card__organizer">{item.organizer}</p>}
+                  </div>
+                  <ChevronRightIcon size={17} className="queue-card__arrow" />
+                </Link>
+              </li>
+            ))}
           </ul>
-        ) : (
-          <p className="admin-empty">{showHistory ? pl.adminQueue.emptyHistory : pl.moderation.empty}</p>
-        )}
+        ) : <p className="admin-empty">{pl.moderation.empty}</p>}
         <p className="admin-foot-link"><Link href="/admin/poczta">{pl.inbox}</Link></p>
       </section>
     </>

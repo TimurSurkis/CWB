@@ -35,7 +35,6 @@ export default function AppHead({ view, onView, searchOpen, onSearch }: {
         </button>
       </div>
       <div className="app-head__actions">
-        <ThemeToggle surface="public" />
         <button
           type="button"
           className="icon-button"
@@ -45,6 +44,7 @@ export default function AppHead({ view, onView, searchOpen, onSearch }: {
         >
           {searchOpen ? <CloseIcon size={20} /> : <SearchIcon size={21} />}
         </button>
+        <ThemeToggle surface="public" />
       </div>
     </header>
   );
