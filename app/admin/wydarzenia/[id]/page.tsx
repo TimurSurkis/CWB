@@ -20,7 +20,7 @@ export default async function EventVisibility({ params, searchParams }: PageProp
   const outcome = event.hidden_at ? 'restore' : 'hide';
   return (
     <section className="panel narrow">
-      <p><Link href="/admin/wydarzenia">{pl.visibility.title}</Link></p>
+      <p className="admin-back"><Link href="/admin/wydarzenia">← {pl.visibility.title}</Link></p>
       <h1>{event.title}</h1>
       <p className="badge">{event.hidden_at ? pl.visibility.hidden : pl.visibility.visible}</p>
       {event.available && !event.hidden_at && <p><Link href={`/wydarzenia/${id}`}>{pl.mail.public}</Link></p>}

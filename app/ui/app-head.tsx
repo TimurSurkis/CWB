@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { pl } from '../../lib/pl';
 import { CloseIcon, ListIcon, MapPinIcon, SearchIcon } from './icons';
+import ThemeToggle from './theme-toggle';
 import type { FeedView } from './matching';
 
 export default function AppHead({ view, onView, searchOpen, onSearch }: {
@@ -33,15 +34,18 @@ export default function AppHead({ view, onView, searchOpen, onSearch }: {
           <MapPinIcon size={20} />
         </button>
       </div>
-      <button
-        type="button"
-        className="icon-button"
-        aria-label={searchOpen ? 'Zamknij wyszukiwanie' : pl.feed.search}
-        aria-expanded={searchOpen}
-        onClick={onSearch}
-      >
-        {searchOpen ? <CloseIcon size={20} /> : <SearchIcon size={21} />}
-      </button>
+      <div className="app-head__actions">
+        <ThemeToggle surface="public" />
+        <button
+          type="button"
+          className="icon-button"
+          aria-label={searchOpen ? 'Zamknij wyszukiwanie' : pl.feed.search}
+          aria-expanded={searchOpen}
+          onClick={onSearch}
+        >
+          {searchOpen ? <CloseIcon size={20} /> : <SearchIcon size={21} />}
+        </button>
+      </div>
     </header>
   );
 }

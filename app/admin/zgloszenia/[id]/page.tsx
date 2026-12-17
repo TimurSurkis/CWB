@@ -16,7 +16,7 @@ export default async function ReportDetail({ params }: PageProps<'/admin/zglosze
   if (!report) notFound();
   return (
     <section className="panel narrow">
-      <p><Link href="/admin/zgloszenia">{pl.report.queue}</Link></p>
+      <p className="admin-back"><Link href="/admin/zgloszenia">← {pl.report.queue}</Link></p>
       <h1>{report.content?.title ?? pl.report.queue}</h1>
       <p className="badge">{pl.report.status[report.status]}</p>
       {report.reason && <p>{pl.report.reason}: {pl.report.reasons[report.reason]}</p>}

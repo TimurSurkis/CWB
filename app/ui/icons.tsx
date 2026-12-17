@@ -96,6 +96,46 @@ export function CloseIcon(props: IconProps) {
   return <Svg {...props}><path d="m6 6 12 12M18 6 6 18" /></Svg>;
 }
 
+export function FlagIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M5.5 20V4.5" />
+      <path d="M5.5 5.5c3.4-1.8 6.3 1.6 9.7 0 1.3-.6 2.4-.9 3.3-1v8.8c-.9.1-2 .4-3.3 1-3.4 1.6-6.3-1.8-9.7 0Z" />
+    </Svg>
+  );
+}
+
+export function SunIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <circle cx="12" cy="12" r="3.6" />
+      <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" />
+    </Svg>
+  );
+}
+
+export function MoonIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M20 14.2A8.3 8.3 0 0 1 9.8 4 8.4 8.4 0 1 0 20 14.2Z" />
+    </Svg>
+  );
+}
+
+export function QueueIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M9 4.5H7.5A1.5 1.5 0 0 0 6 6v12.5A1.5 1.5 0 0 0 7.5 20h9a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5H15" />
+      <rect x="9" y="3" width="6" height="3" rx="1" />
+      <path d="M9 10h6M9 13.5h6M9 17h3.5" />
+    </Svg>
+  );
+}
+
+export function ChevronRightIcon(props: IconProps) {
+  return <Svg {...props}><path d="m9.5 5 7 7-7 7" /></Svg>;
+}
+
 export function CheckIcon(props: IconProps) {
   return <Svg {...props}><path d="m5 12.5 4.5 4.5L19 7" /></Svg>;
 }

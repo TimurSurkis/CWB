@@ -25,29 +25,10 @@ function BottomNav({ pathname }: { pathname: string }) {
   );
 }
 
-export default function Chrome({ adminEnabled, children }: { adminEnabled: boolean; children: ReactNode }) {
+export default function Chrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
 
-  if (pathname.startsWith('/admin')) {
-    return (
-      <>
-        <header className="top">
-          <div className="container navigation">
-            <Link href="/" className="brand">{pl.site}</Link>
-            <nav aria-label={pl.site}>
-              <Link href="/admin">{pl.admin}</Link>
-              <Link href="/admin/poczta">{pl.inbox}</Link>
-              <Link href="/admin/publikujacy">{pl.moderation.publishers}</Link>
-              <Link href="/admin/zgloszenia">{pl.report.queue}</Link>
-              <Link href="/admin/wydarzenia">{pl.visibility.title}</Link>
-            </nav>
-          </div>
-        </header>
-        <main className="container">{children}</main>
-        {adminEnabled && <footer className="container">{pl.local}</footer>}
-      </>
-    );
-  }
+  if (pathname.startsWith('/admin')) return <>{children}</>;
 
   const withNav = pathname === '/' || pathname === '/zapisane' || pathname === '/dodaj';
   return (

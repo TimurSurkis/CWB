@@ -160,15 +160,15 @@ export default function EventForm({ signedIn, initial, action = submitEvent, sub
         <Feedback error={state.errors?.category} />
       </div>
 
-      <fieldset className="field-group">
-        <legend>{pl.addForm.dateTime}</legend>
-        <div className="field-row">
-          <div className="field">
-            <label htmlFor="date">Data</label>
+      <div className="field-group">
+        <div className="field">
+          <span className="field-label">{pl.addForm.dateTime}</span>
+          <div className="field-row">
             <div className="input-icon">
               <input
                 id="date"
                 type="date"
+                aria-label="Data"
                 value={fields.date}
                 aria-invalid={Boolean(state.errors?.starts)}
                 required
@@ -176,13 +176,11 @@ export default function EventForm({ signedIn, initial, action = submitEvent, sub
               />
               <CalendarIcon size={19} />
             </div>
-          </div>
-          <div className="field field--time">
-            <label htmlFor="time">Godzina</label>
             <div className="input-icon">
               <input
                 id="time"
                 type="time"
+                aria-label="Godzina"
                 value={fields.time}
                 aria-invalid={Boolean(state.errors?.starts)}
                 required
@@ -207,38 +205,37 @@ export default function EventForm({ signedIn, initial, action = submitEvent, sub
         {!state.offsets?.starts && <input type="hidden" name="startsChoice" value={fields.startsChoice} />}
 
         {hasEnd ? (
-          <div className="end-block">
+          <div className="field" role="group" aria-labelledby="end-title">
+            <div className="field-group__head">
+              <span id="end-title" className="field-label">{pl.addForm.endTitle}</span>
+              <button type="button" className="link-button" onClick={() => setHasEnd(false)}>
+                {pl.addForm.removeEnd}
+              </button>
+            </div>
             <div className="field-row">
-              <div className="field">
-                <label htmlFor="endDate">Data zakończenia</label>
-                <div className="input-icon">
-                  <input
-                    id="endDate"
-                    type="date"
-                    value={fields.endDate}
-                    aria-invalid={Boolean(state.errors?.ends)}
-                    onChange={event => changeDate('endDate', event.target.value)}
-                  />
-                  <CalendarIcon size={19} />
-                </div>
+              <div className="input-icon">
+                <input
+                  id="endDate"
+                  type="date"
+                  aria-label="Data zakończenia"
+                  value={fields.endDate}
+                  aria-invalid={Boolean(state.errors?.ends)}
+                  onChange={event => changeDate('endDate', event.target.value)}
+                />
+                <CalendarIcon size={19} />
               </div>
-              <div className="field field--time">
-                <label htmlFor="endTime">Godzina</label>
-                <div className="input-icon">
-                  <input
-                    id="endTime"
-                    type="time"
-                    value={fields.endTime}
-                    aria-invalid={Boolean(state.errors?.ends)}
-                    onChange={event => changeDate('endTime', event.target.value)}
-                  />
-                  <ClockIcon size={19} />
-                </div>
+              <div className="input-icon">
+                <input
+                  id="endTime"
+                  type="time"
+                  aria-label="Godzina zakończenia"
+                  value={fields.endTime}
+                  aria-invalid={Boolean(state.errors?.ends)}
+                  onChange={event => changeDate('endTime', event.target.value)}
+                />
+                <ClockIcon size={19} />
               </div>
             </div>
-            <button type="button" className="link-button" onClick={() => setHasEnd(false)}>
-              {pl.addForm.removeEnd}
-            </button>
           </div>
         ) : (
           <button type="button" className="link-button" onClick={() => setHasEnd(true)}>
@@ -258,7 +255,7 @@ export default function EventForm({ signedIn, initial, action = submitEvent, sub
           </div>
         )}
         {!state.offsets?.ends && <input type="hidden" name="endsChoice" value={fields.endsChoice} />}
-      </fieldset>
+      </div>
 
       <PlaceFields error={state.errors?.place} initial={initial?.place} />
 
@@ -271,13 +268,12 @@ export default function EventForm({ signedIn, initial, action = submitEvent, sub
             inputMode="decimal"
             value={fields.amount}
             aria-invalid={Boolean(state.errors?.amount)}
-            placeholder="0"
+            placeholder={pl.addForm.priceHint}
             onChange={event => update('amount', event.target.value)}
           />
           <span>zł</span>
         </div>
         <input type="hidden" name="price" value={price} />
-        <p className="hint">{pl.addForm.priceHint}</p>
         <Feedback error={state.errors?.amount} />
       </div>
 

@@ -8,6 +8,7 @@ import { pl } from '../../../../lib/pl';
 import { submitEdit } from '../../../actions';
 import EventForm from '../../../dodaj/event-form';
 import { ChevronLeftIcon } from '../../../ui/icons';
+import ThemeToggle from '../../../ui/theme-toggle';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,7 +60,7 @@ export default async function EditEvent({ params }: PageProps<'/zarzadzaj/[id]/e
           <ChevronLeftIcon size={22} />
         </Link>
         <h1>{pl.manage.editTitle}</h1>
-        <span className="page-head__spacer" aria-hidden="true" />
+        <ThemeToggle surface="public" />
       </header>
       <div className="page-body">
         <EventForm

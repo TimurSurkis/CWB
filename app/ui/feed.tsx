@@ -60,7 +60,7 @@ export default function Feed({ events, initial }: {
     const word = count === 1 ? 'wydarzenie'
       : count % 10 >= 2 && count % 10 <= 4 && (rest < 12 || rest > 14) ? 'wydarzenia'
         : 'wydarzeń';
-    return `${count} ${word} w Kielcach`;
+    return count === 0 ? pl.feed.emptyMap : `${count} ${word} w Kielcach`;
   })();
 
   function toggleFilter(key: string) {
@@ -136,17 +136,12 @@ export default function Feed({ events, initial }: {
         </div>
       )}
 
-      {visible.length === 0 ? (
-        <div className="empty-state">
-          <p>{query.trim() ? pl.feed.emptySearch : pl.feed.empty}</p>
-          {filtered && <button type="button" className="secondary" onClick={clear}>{pl.feed.clear}</button>}
-        </div>
-      ) : view === 'map' ? (
+      {view === 'map' ? (
         <div className="map-stage">
           <EventsMap events={visible} />
           <div className="map-stage__top">
             <div className="map-stage__bar">
-              <p className="map-summary">{countLabel}</p>
+              <p className="map-summary" aria-live="polite">{countLabel}</p>
               <FilterToggle open={chipsOpen} onClick={() => setChipsOpen(current => !current)} />
             </div>
             {chipsOpen && (
@@ -158,6 +153,11 @@ export default function Feed({ events, initial }: {
               </div>
             )}
           </div>
+        </div>
+      ) : visible.length === 0 ? (
+        <div className="empty-state">
+          <p>{query.trim() ? pl.feed.emptySearch : pl.feed.empty}</p>
+          {filtered && <button type="button" className="secondary" onClick={clear}>{pl.feed.clear}</button>}
         </div>
       ) : (
         <div className="event-list">

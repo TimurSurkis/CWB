@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { LngLatBounds, Map as MapLibreMap, Marker, Popup } from 'maplibre-gl';
 import type { Point } from '../../lib/event-types';
 import type { PresentedEvent } from '../../lib/presentation';
+import { cloneMapStyle, mapStyleFor, observeMapTheme, readMapTheme } from '../../lib/map-style';
 
 const center: [number, number] = [20.6286, 50.8661];
 const groupRadius = 50;
@@ -115,15 +116,30 @@ export default function EventsMap({ events }: { events: PresentedEvent[] }) {
 
   useEffect(() => {
     let active = true;
+    let ready = false;
+    let theme = readMapTheme('public');
     let map: MapLibreMap | undefined;
+    let stopTheme = () => {};
+    let themeRequest = 0;
+    const applyTheme = async (nextTheme: typeof theme) => {
+      if (!ready || nextTheme === theme) return;
+      const request = ++themeRequest;
+      const style = await mapStyleFor(nextTheme);
+      if (!active || !map || !ready || request !== themeRequest) return;
+      theme = nextTheme;
+      map.setStyle(cloneMapStyle(style));
+    };
     const timer = setTimeout(() => {
       if (active) setStatus(current => (current === 'loading' ? 'error' : current));
     }, 12000);
-    import('maplibre-gl').then(({ Map: MapLibreMap, Marker, Popup, LngLatBounds, NavigationControl }) => {
+    Promise.all([
+      import('maplibre-gl'),
+      mapStyleFor(theme).then(style => ({ style })),
+    ]).then(([{ Map: MapLibreMap, Marker, Popup, LngLatBounds, NavigationControl }, { style }]) => {
       if (!active || !container.current) return;
       map = new MapLibreMap({
         container: container.current,
-        style: 'https://tiles.openfreemap.org/styles/liberty',
+        style: cloneMapStyle(style),
         center,
         zoom: 12,
         cooperativeGestures: true,
@@ -132,17 +148,21 @@ export default function EventsMap({ events }: { events: PresentedEvent[] }) {
       map.addControl(new NavigationControl({ showCompass: false }), 'bottom-right');
       map.once('load', () => {
         if (!active) return;
+        ready = true;
         setStatus('ready');
+        void applyTheme(readMapTheme('public'));
         draw({ fit: true });
       });
       map.on('error', () => {
         if (active) setStatus(current => (current === 'loading' ? 'error' : current));
       });
       mapState.current = { map, Marker, Popup, LngLatBounds, markers: new Map() };
+      stopTheme = observeMapTheme('public', nextTheme => { void applyTheme(nextTheme); });
       draw();
     }).catch(() => { if (active) setStatus('error'); });
     return () => {
       active = false;
+      stopTheme();
       clearTimeout(timer);
       if (map && mapState.current?.map === map) {
         mapState.current.markers.forEach(item => item.marker.remove());

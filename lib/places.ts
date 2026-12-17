@@ -20,10 +20,10 @@ export function readPlace(data: FormData): PlaceSubmission | { error: ErrorCode 
   const lng = Number(readText(data, 'lng'));
   const lat = Number(readText(data, 'lat'));
   const error = textError(name, 120, kind === 'no_address') ||
-    textError(street, 120, kind === 'manual') || textError(house, 25, kind === 'manual');
+    textError(street, 120, kind === 'manual') || textError(house, 25, false);
   if (error) return { error };
   if (postal && !/^\d{2}-\d{3}$/.test(postal)) return { error: 'postal' };
-  if (data.get('confirmed') !== 'on' || !readText(data, 'lng') || !readText(data, 'lat') ||
+  if (!readText(data, 'lng') || !readText(data, 'lat') ||
       !Number.isFinite(lng) || !Number.isFinite(lat) || Math.abs(lng) > 180 || Math.abs(lat) > 90) {
     return { error: 'place' };
   }

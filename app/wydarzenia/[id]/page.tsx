@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { isId } from '../../../lib/access';
 import { publicEvent } from '../../../lib/applications';
@@ -7,7 +6,6 @@ import { pl } from '../../../lib/pl';
 import { CalendarIcon, CheckIcon, MapPinIcon } from '../../ui/icons';
 import { EventSaveBar, EventTop } from '../../ui/event-actions';
 import { reportEvent } from './report-action';
-import ReportForm from './report-form';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +17,11 @@ export default async function Event({ params }: PageProps<'/wydarzenia/[id]'>) {
 
   return (
     <article className="event-page">
-      <EventTop id={event.id} title={event.title} />
+      <EventTop
+        id={event.id}
+        title={event.title}
+        reportAction={reportEvent.bind(null, id, row.version_id)}
+      />
 
       <figure className="event-hero">
         {event.photo ? (
@@ -90,9 +92,6 @@ export default async function Event({ params }: PageProps<'/wydarzenia/[id]'>) {
             </div>
           )}
         </dl>
-
-        <p className="event-manage"><Link href={`/zarzadzaj/${event.id}`}>{pl.manage.title}</Link></p>
-        <ReportForm eventId={id} action={reportEvent.bind(null, id, row.version_id)} />
       </div>
 
       <EventSaveBar id={event.id} />

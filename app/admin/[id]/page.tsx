@@ -19,14 +19,14 @@ export default async function Application({ params }: PageProps<'/admin/[id]'>) 
   if (!entry) notFound();
   return (
     <section className="panel narrow">
-      <p><Link href="/admin">{pl.admin}</Link></p>
+      <p className="admin-back"><Link href="/admin">← {pl.adminQueue.title}</Link></p>
       <h1>{entry.content?.title ?? pl.status[entry.status]}</h1>
       {entry.content && (
         <>
           <p className="badge">{pl.status[entry.status]}</p>
           <EventDetails event={entry} />
           <p>{pl.details.kind[entry.kind]} · {entry.lat.toFixed(5)}, {entry.lng.toFixed(5)}</p>
-          <PlaceMap point={{ lng: entry.lng, lat: entry.lat }} readOnly />
+          <PlaceMap point={{ lng: entry.lng, lat: entry.lat }} readOnly surface="admin" />
           {entry.ended ? <p role="status">{pl.moderation.expired}</p> : <Decision action={moderateEvent.bind(null, id)} />}
         </>
       )}
