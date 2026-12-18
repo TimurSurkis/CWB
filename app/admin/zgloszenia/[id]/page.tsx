@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { isAdmin, isId } from '../../../../lib/access';
+import { photosOf } from '../../../../lib/event-types';
 import { pl } from '../../../../lib/pl';
 import { reportForAdmin } from '../../../../lib/reports';
 import { EventDetails } from '../../../event-details';
@@ -24,7 +25,9 @@ export default async function ReportDetail({ params }: PageProps<'/admin/zglosze
       {report.content && (
         <section>
           <h2>{pl.report.version}</h2>
-          {report.content.photo && <img src={`/admin/zgloszenia/${id}/foto`} alt={pl.fields.photo} />}
+          {report.content && photosOf(report.content).length > 0 && (
+            <img src={`/admin/zgloszenia/${id}/foto`} alt={pl.fields.photo} />
+          )}
           <EventDetails event={report} />
         </section>
       )}

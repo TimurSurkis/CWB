@@ -9,7 +9,7 @@ import {
 import { cancelEvent as cancelPublishedEvent, changePublisherVerification, confirmLink, defaultReason, requestLink, resolveApplication, submitApplication, submitEdit as submitEditApplication } from '../lib/applications';
 import { readEmail, readEvent, readText } from '../lib/event-input';
 import { readPlace } from '../lib/places';
-import { removePhoto, savePhoto } from '../lib/photo-upload';
+import { removePhotos, savePhotos } from '../lib/photo-upload';
 import { pl } from '../lib/pl';
 import type { ActionState } from '../lib/event-types';
 
@@ -21,12 +21,12 @@ export async function submitEvent(_previous: ActionState, data: FormData): Promi
   if ('error' in place || !event.submission || Object.keys(event.errors).length) {
     return { errors: event.errors, offsets: event.offsets };
   }
-  const photo = await savePhoto(data.get('photo'));
-  if (photo.error) return { errors: { photo: photo.error }, offsets: event.offsets };
-  if (photo.name) event.submission.content.photo = photo.name;
+  const photos = await savePhotos(data.getAll('photos'));
+  if (photos.error) return { errors: { photos: photos.error }, offsets: event.offsets };
+  event.submission.content.photos = photos.names;
   const result = await submitApplication(event.submission, place, publisher, email);
   if (result.error) {
-    await removePhoto(photo.name);
+    await removePhotos(photos.names);
     if (result.error === 'outside') return { errors: { place: result.error }, offsets: event.offsets };
     return result;
   }
@@ -56,16 +56,21 @@ export async function submitEdit(id: string, _previous: ActionState, data: FormD
   if ('error' in place || !event.submission || Object.keys(event.errors).length) {
     return { errors: event.errors, offsets: event.offsets };
   }
-  const photo = await savePhoto(data.get('photo'));
-  if (photo.error) return { errors: { photo: photo.error }, offsets: event.offsets };
-  if (photo.name) event.submission.content.photo = photo.name;
+  const keepPhotos = data.getAll('keepPhoto').filter((value): value is string => typeof value === 'string');
+  const photos = await savePhotos(data.getAll('photos'));
+  if (photos.error) return { errors: { photos: photos.error }, offsets: event.offsets };
   const result = await submitEditApplication(id, event.submission, place, publisher, {
-    dropPhoto: data.get('dropPhoto') === '1' && !photo.name,
+    keepPhotos,
+    newPhotos: photos.names,
   });
   if (result.error) {
-    await removePhoto(photo.name);
+    await removePhotos(photos.names);
     if (result.error === 'outside') return { errors: { place: result.error }, offsets: event.offsets };
     return result;
+  }
+  if (result.errors) {
+    await removePhotos(photos.names);
+    return { errors: result.errors, offsets: event.offsets };
   }
   redirect(`/zarzadzaj/${id}`);
 }

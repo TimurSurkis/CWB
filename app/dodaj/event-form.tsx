@@ -1,16 +1,18 @@
 'use client';
 
-import { useActionState, useRef, useState, type ChangeEvent, type InputHTMLAttributes } from 'react';
+import { useActionState, useEffect, useRef, useState, type ChangeEvent, type InputHTMLAttributes } from 'react';
 import { submitEvent } from '../actions';
 import { Feedback } from '../forms';
 import { categories } from '../../lib/presentation';
 import { pl } from '../../lib/pl';
-import { CalendarIcon, ClockIcon, ImageIcon } from '../ui/icons';
+import { CalendarIcon, ClockIcon, CloseIcon, ImageIcon } from '../ui/icons';
 import PlaceFields, { type PlaceInitial } from './place-fields';
-import type { ErrorCode, FormAction } from '../../lib/event-types';
+import { maxPhotos, type ErrorCode, type FormAction } from '../../lib/event-types';
 
 const photoTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const photoLimit = 5 * 1024 * 1024;
+
+type SelectedPhoto = { file: File; preview: string };
 
 const emptyFields = {
   title: '', description: '', organizer: '', category: '',
@@ -20,7 +22,7 @@ const emptyFields = {
 type Fields = typeof emptyFields;
 
 export default function EventForm({ signedIn, initial, action = submitEvent, submitLabel = pl.form.submit }: {
-  signedIn: boolean; initial?: { fields: Partial<Fields>; hasEnd: boolean; photo: string | null; place: PlaceInitial };
+  signedIn: boolean; initial?: { fields: Partial<Fields>; hasEnd: boolean; photos?: string[]; photo?: string | null; place: PlaceInitial };
   action?: FormAction; submitLabel?: string;
 }) {
   const [state, submit, pending] = useActionState(action, {});
@@ -29,10 +31,32 @@ export default function EventForm({ signedIn, initial, action = submitEvent, sub
     ...initial?.fields,
   });
   const [hasEnd, setHasEnd] = useState(initial?.hasEnd ?? false);
-  const [preview, setPreview] = useState(initial?.photo ? `/foto/${initial.photo}` : null);
-  const [photoRemoved, setPhotoRemoved] = useState(false);
+  const [existingPhotos, setExistingPhotos] = useState(initial?.photos ?? (initial?.photo ? [initial.photo] : []));
+  const [newPhotos, setNewPhotos] = useState<SelectedPhoto[]>([]);
   const [photoError, setPhotoError] = useState<ErrorCode | null>(null);
   const photoInput = useRef<HTMLInputElement>(null);
+  const previews = useRef<string[]>([]);
+
+  function syncPhotoInput(photos: SelectedPhoto[]) {
+    const input = photoInput.current;
+    if (!input) return;
+    if (typeof DataTransfer === 'undefined') return;
+    const transfer = new DataTransfer();
+    for (const photo of photos) transfer.items.add(photo.file);
+    input.files = transfer.files;
+  }
+
+  useEffect(() => {
+    syncPhotoInput(newPhotos);
+  }, [newPhotos, state]);
+
+  useEffect(() => {
+    previews.current = newPhotos.map(photo => photo.preview);
+  }, [newPhotos]);
+
+  useEffect(() => () => {
+    previews.current.forEach(preview => URL.revokeObjectURL(preview));
+  }, []);
 
   const starts = fields.date && fields.time ? `${fields.date}T${fields.time}` : '';
   const ends = hasEnd && fields.endDate && fields.endTime ? `${fields.endDate}T${fields.endTime}` : '';
@@ -69,72 +93,95 @@ export default function EventForm({ signedIn, initial, action = submitEvent, sub
     );
   }
 
-  function choosePhoto(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    setPhotoError(null);
-    const resetSelection = () => {
-      if (preview?.startsWith('blob:')) URL.revokeObjectURL(preview);
-      setPreview(initial?.photo && !photoRemoved ? `/foto/${initial.photo}` : null);
-      if (photoInput.current) photoInput.current.value = '';
-    };
-    if (!file) {
-      resetSelection();
-      return;
-    }
-    if (!photoTypes.includes(file.type)) {
+  function choosePhotos(event: ChangeEvent<HTMLInputElement>) {
+    const chosen = Array.from(event.target.files ?? []);
+    if (!chosen.length) return;
+    if (chosen.some(file => !photoTypes.includes(file.type))) {
       setPhotoError('photoType');
-      resetSelection();
+      syncPhotoInput(newPhotos);
       return;
     }
-    if (file.size > photoLimit) {
+    if (chosen.some(file => file.size > photoLimit)) {
       setPhotoError('photoSize');
-      resetSelection();
+      syncPhotoInput(newPhotos);
       return;
     }
-    if (preview?.startsWith('blob:')) URL.revokeObjectURL(preview);
-    setPhotoRemoved(false);
-    setPreview(URL.createObjectURL(file));
+    if (existingPhotos.length + newPhotos.length + chosen.length > maxPhotos) {
+      setPhotoError('photoCount');
+      syncPhotoInput(newPhotos);
+      return;
+    }
+    setPhotoError(null);
+    setNewPhotos(photos => [
+      ...photos,
+      ...chosen.map(file => ({ file, preview: URL.createObjectURL(file) })),
+    ]);
   }
 
-  function clearPhoto() {
-    if (preview?.startsWith('blob:')) URL.revokeObjectURL(preview);
-    setPreview(null);
-    setPhotoRemoved(true);
-    if (photoInput.current) photoInput.current.value = '';
+  function removeExistingPhoto(name: string) {
+    setPhotoError(null);
+    setExistingPhotos(photos => photos.filter(photo => photo !== name));
   }
+
+  function removeNewPhoto(index: number) {
+    setPhotoError(null);
+    const target = newPhotos[index];
+    if (target) URL.revokeObjectURL(target.preview);
+    setNewPhotos(photos => photos.filter((_, itemIndex) => itemIndex !== index));
+  }
+
+  const photoTotal = existingPhotos.length + newPhotos.length;
 
   return (
     <form className="event-form" action={submit}>
-      {initial?.photo && <input type="hidden" name="dropPhoto" value={photoRemoved ? '1' : ''} />}
+      {existingPhotos.map(name => <input key={name} type="hidden" name="keepPhoto" value={name} />)}
       <div className="photo-field">
-        <div className={`photo-drop${preview ? ' has-preview' : ''}`}>
-          {preview ? (
-            <>
-              <img src={preview} alt="Podgląd zdjęcia" />
-              <span className="photo-drop__overlay">{pl.addForm.changePhoto}</span>
-            </>
-          ) : (
-            <>
-              <span className="photo-drop__icon"><ImageIcon size={22} /></span>
-              <span className="photo-drop__title">{pl.addForm.photo}</span>
-              <span className="photo-drop__hint">{pl.addForm.photoHint}</span>
-            </>
-          )}
-          <input
-            ref={photoInput}
-            id="photo"
-            className="photo-input"
-            type="file"
-            name="photo"
-            accept="image/jpeg,image/png,image/webp"
-            aria-label={pl.addForm.photo}
-            onChange={choosePhoto}
-          />
+        <div className="photo-grid">
+          {existingPhotos.map(name => (
+            <figure key={name} className="photo-tile">
+              <img src={`/foto/${name}`} alt="" />
+              <button
+                type="button"
+                className="photo-tile__remove"
+                onClick={() => removeExistingPhoto(name)}
+                aria-label={pl.addForm.removePhoto}
+              >
+                <CloseIcon size={16} />
+              </button>
+            </figure>
+          ))}
+          {newPhotos.map((photo, index) => (
+            <figure key={photo.preview} className="photo-tile">
+              <img src={photo.preview} alt="" />
+              <button
+                type="button"
+                className="photo-tile__remove"
+                onClick={() => removeNewPhoto(index)}
+                aria-label={pl.addForm.removePhoto}
+              >
+                <CloseIcon size={16} />
+              </button>
+            </figure>
+          ))}
+          <div className={`photo-drop${photoTotal > 0 ? ' has-photos' : ''}`}>
+            <span className="photo-drop__icon"><ImageIcon size={22} /></span>
+            <span className="photo-drop__title">{pl.addForm.photo}</span>
+            <span className="photo-drop__hint">{pl.addForm.photoHint}</span>
+            <input
+              ref={photoInput}
+              id="photo"
+              className="photo-input"
+              type="file"
+              name="photos"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              aria-label={pl.addForm.photo}
+              onChange={choosePhotos}
+            />
+          </div>
         </div>
-        {preview && (
-          <button type="button" className="link-button" onClick={clearPhoto}>{pl.addForm.removePhoto}</button>
-        )}
-        <Feedback error={photoError ?? state.errors?.photo} />
+        <span className="photo-count">{photoTotal} / {maxPhotos}</span>
+        <Feedback error={photoError ?? state.errors?.photos} />
       </div>
 
       <div className="field">

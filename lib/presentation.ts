@@ -1,4 +1,4 @@
-import type { EventContent, PublicEventRow } from './event-types';
+import { photosOf, type EventContent, type PublicEventRow } from './event-types';
 
 export const zone = 'Europe/Warsaw';
 
@@ -37,6 +37,20 @@ function parts(format: Intl.DateTimeFormat, value: Date) {
   return Object.fromEntries(format.formatToParts(value)
     .filter(part => part.type !== 'literal')
     .map(part => [part.type, part.value]));
+}
+
+const dayShort = new Intl.DateTimeFormat('pl-PL', {
+  day: 'numeric', month: 'short', year: 'numeric', timeZone: zone,
+});
+const clockTime = new Intl.DateTimeFormat('pl-PL', {
+  hour: '2-digit', minute: '2-digit', timeZone: zone, hourCycle: 'h23',
+});
+
+export function eventDateRangeLabel(starts: Date, ends: Date): string {
+  if (dayKey(starts) === dayKey(ends)) {
+    return `${dayShort.format(starts)} · ${clockTime.format(starts)}–${clockTime.format(ends)}`;
+  }
+  return `${dayShort.format(starts)}, ${clockTime.format(starts)} — ${dayShort.format(ends)}, ${clockTime.format(ends)}`;
 }
 
 export function dayKey(value: Date) {
@@ -78,6 +92,7 @@ export function priceLabel(content: Partial<Pick<EventContent, 'price' | 'amount
 export function presentEvent(row: PublicEventRow, now = new Date()) {
   const content = row.content;
   const starts = new Date(row.starts_at);
+  const photos = photosOf(content);
   const street = [row.street, row.house].filter(Boolean).join(' ');
   const venue = row.venue || street || null;
   const addressLine = venue === street
@@ -90,7 +105,8 @@ export function presentEvent(row: PublicEventRow, now = new Date()) {
     organizer: content.organizer,
     verified: Boolean(row.verified),
     url: content.url || null,
-    photo: content.photo || null,
+    photo: photos[0] ?? null,
+    photos,
     category: content.category || null,
     categoryLabel: categoryLabel(content.category),
     price: content.price,

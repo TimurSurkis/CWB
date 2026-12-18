@@ -72,7 +72,13 @@ async function sweepPhotos() {
   const { rows } = await db.query<{ name: string | null }>(`
     SELECT content->>'photo' AS name FROM applications WHERE content ? 'photo'
     UNION
+    SELECT jsonb_array_elements_text(content->'photos') AS name FROM applications
+      WHERE jsonb_typeof(content->'photos') = 'array'
+    UNION
     SELECT content->>'photo' FROM event_versions WHERE content ? 'photo'
+    UNION
+    SELECT jsonb_array_elements_text(content->'photos') FROM event_versions
+      WHERE jsonb_typeof(content->'photos') = 'array'
   `);
   const used = new Set(rows.map(row => row.name).filter(Boolean));
   let names;

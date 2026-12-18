@@ -4,6 +4,7 @@ import { Temporal } from '@js-temporal/polyfill';
 import { isId, publisherSession } from '../../../../lib/access';
 import { editSource } from '../../../../lib/applications';
 import { zone } from '../../../../lib/event-input';
+import { photosOf } from '../../../../lib/event-types';
 import { pl } from '../../../../lib/pl';
 import { submitEdit } from '../../../actions';
 import EventForm from '../../../dodaj/event-form';
@@ -40,7 +41,7 @@ export default async function EditEvent({ params }: PageProps<'/zarzadzaj/[id]/e
       startsChoice: starts.choice, endsChoice: ends.choice,
     },
     hasEnd: true,
-    photo: content.photo ?? null,
+    photos: photosOf(content),
     place: {
       kind: source.kind,
       selected: source.kind === 'prg'

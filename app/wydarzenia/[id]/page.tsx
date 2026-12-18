@@ -5,6 +5,7 @@ import { presentEvent } from '../../../lib/presentation';
 import { pl } from '../../../lib/pl';
 import { CalendarIcon, CheckIcon, MapPinIcon } from '../../ui/icons';
 import { EventSaveBar, EventTop } from '../../ui/event-actions';
+import PhotoCarousel from '../../ui/photo-carousel';
 import { reportEvent } from './report-action';
 
 export const dynamic = 'force-dynamic';
@@ -24,8 +25,8 @@ export default async function Event({ params }: PageProps<'/wydarzenia/[id]'>) {
       />
 
       <figure className="event-hero">
-        {event.photo ? (
-          <img src={`/foto/${event.photo}`} alt="" width="907" height="525" />
+        {event.photos.length > 0 ? (
+          <PhotoCarousel photos={event.photos.map(name => `/foto/${name}`)} alt={event.title} />
         ) : (
           <div className="event-hero__fallback">
             <span>{event.dayNumber}</span>

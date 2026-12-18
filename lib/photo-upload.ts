@@ -4,7 +4,7 @@ import { unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { photosDir } from './photos';
-import type { ErrorCode } from './event-types';
+import { maxPhotos, type ErrorCode } from './event-types';
 
 export const photoLimit = 5 * 1024 * 1024;
 
@@ -31,7 +31,26 @@ export async function savePhoto(file: FormDataEntryValue | null): Promise<{ name
   }
 }
 
+export async function savePhotos(files: FormDataEntryValue[], max = maxPhotos): Promise<{ names: string[]; error?: ErrorCode }> {
+  const selected = files.filter((file): file is File => typeof file !== 'string' && file.size > 0);
+  if (selected.length > max) return { names: [], error: 'photoCount' };
+  const names: string[] = [];
+  for (const file of selected) {
+    const result = await savePhoto(file);
+    if (result.error) {
+      await removePhotos(names);
+      return { names: [], error: result.error };
+    }
+    if (result.name) names.push(result.name);
+  }
+  return { names };
+}
+
 export async function removePhoto(name?: string) {
   if (!name) return;
   await unlink(join(photosDir, name)).catch(() => {});
+}
+
+export async function removePhotos(names: string[] = []) {
+  await Promise.all(names.map(name => removePhoto(name)));
 }

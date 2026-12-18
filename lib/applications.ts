@@ -10,8 +10,9 @@ import { assertPublicAccess, publisherRecoveryKey } from './recovery-journal.mts
 import { queueRecoveryEntry } from './recovery-queue.mts'
 import { pl } from './pl'
 import type { PoolClient } from 'pg'
+import { maxPhotos, photosOf, type EventContent } from './event-types'
 import type {
-	ActionState, ApplicationStatus, ErrorCode, EventContent, EventDetailsRow, EventSubmission,
+	ActionState, ApplicationStatus, ErrorCode, EventDetailsRow, EventSubmission,
 	FieldErrors, PlaceKind, PlaceSubmission, Point, PublicEventRow, Publisher, VenueAddress, Verification,
 } from './event-types'
 
@@ -145,14 +146,14 @@ export function submitApplication(event: EventSubmission, place: PlaceSubmission
 	})
 }
 
-export function submitEdit(eventId: string, event: EventSubmission, place: PlaceSubmission, publisher: Publisher, { dropPhoto = false } = {}) {
-	return changeApplication<{ id: string; eventId: string; error?: never } | { error: ErrorCode }>(async (client) => {
+export function submitEdit(eventId: string, event: EventSubmission, place: PlaceSubmission, publisher: Publisher, { keepPhotos = [], newPhotos = [] }: { keepPhotos?: string[]; newPhotos?: string[] } = {}) {
+	return changeApplication<{ id: string; eventId: string; error?: never; errors?: never } | { error: ErrorCode; errors?: never } | { errors: FieldErrors; error?: never }>(async (client) => {
 		if (await publisherBlocked(client, publisher.id)) return { error: 'publisherBlocked' }
 		const {
 			rows: [target],
-		} = await client.query<{ id: string; photo: string | null; ends_at: Date }>(
+		} = await client.query<{ id: string; content: EventContent; ends_at: Date }>(
 			`
-      SELECT e.id, v.content->>'photo' AS photo, v.ends_at
+      SELECT e.id, v.content, v.ends_at
       FROM events e JOIN event_versions v ON v.id = e.published_version_id
       WHERE e.id = $1 AND e.publisher_id = $2
         AND e.cancelled_at IS NULL AND e.hidden_at IS NULL
@@ -163,8 +164,14 @@ export function submitEdit(eventId: string, event: EventSubmission, place: Place
 		if (new Date(event.endsAt) <= new Date()) return { error: 'ended' }
 		const venueId = await createVenue(client, place)
 		if (!venueId) return { error: 'outside' }
-		const content = { ...event.content }
-		if (!content.photo && target.photo && !dropPhoto) content.photo = target.photo
+		const existing = new Set(photosOf(target.content))
+		const kept = [...new Set(keepPhotos)].filter(name => existing.has(name))
+		const photos = [...kept, ...newPhotos]
+		if (photos.length > maxPhotos) return { errors: { photos: 'photoCount' } }
+		const content: EventContent = { ...event.content, photos }
+		delete content.photo
+		const errors = validateContent(content)
+		if (Object.keys(errors).length) return { errors }
 		const id = randomUUID()
 		await closePendingEdit(client, eventId, `publisher:${publisher.id}`, pl.moderation.replaced, id)
 		await client.query(
@@ -511,7 +518,7 @@ export async function publicPhoto(name: string) {
 	const { rows } = await db.query(
 		`
     SELECT 1 FROM events e JOIN event_versions v ON v.id = e.published_version_id
-    WHERE v.content->>'photo' = $1 AND ${publiclyVisible}
+    WHERE (v.content->>'photo' = $1 OR (v.content->'photos') ? $1) AND ${publiclyVisible}
     LIMIT 1
   `,
 		[name],
@@ -519,7 +526,7 @@ export async function publicPhoto(name: string) {
 	return rows.length > 0
 }
 
-type AdminApplication = { id: string; reason: string | null } & (
+export type AdminApplication = { id: string; reason: string | null; event_id: string | null; inside: boolean | null } & (
 	| (EventDetailsRow & Point & { status: 'pending'; kind: PlaceKind; ended: boolean })
 	| (VenueAddress & {
 		status: Exclude<ApplicationStatus, 'draft' | 'pending'>; content: null;
@@ -530,9 +537,10 @@ type AdminApplication = { id: string; reason: string | null } & (
 export async function applicationForAdmin(id: string) {
 	const { rows } = await db.query<AdminApplication>(
 		`
-    SELECT a.id, a.status, a.content, a.starts_at, a.ends_at, a.ends_at <= clock_timestamp() AS ended,
+    SELECT a.id, a.status, a.event_id, a.content, a.starts_at, a.ends_at, a.ends_at <= clock_timestamp() AS ended,
       d.reason, v.name AS venue, v.street, v.house_number AS house, v.postal_code AS postal, c.name AS city,
-      v.kind, ST_X(v.location) AS lng, ST_Y(v.location) AS lat
+      v.kind, ST_X(v.location) AS lng, ST_Y(v.location) AS lat,
+      EXISTS (SELECT 1 FROM cities c2 WHERE c2.teryt = v.city_id AND ST_Covers(c2.boundary, v.location)) AS inside
     FROM applications a LEFT JOIN moderation_decisions d ON d.application_id = a.id
     LEFT JOIN venues v ON v.id = a.venue_id LEFT JOIN cities c ON c.teryt = v.city_id
     WHERE a.id = $1 AND a.status <> 'draft'

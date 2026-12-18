@@ -2,7 +2,7 @@ import { Temporal } from '@js-temporal/polyfill';
 import rules from '../config/content-rules.json';
 import { categories } from './presentation';
 import { photoName } from './photo-names.mts';
-import type { ErrorCode, EventContent, FieldErrors, Price, TimeOffsets } from './event-types';
+import { maxPhotos, type ErrorCode, type EventContent, type FieldErrors, type Price, type TimeOffsets } from './event-types';
 
 const categoryKeys = new Set<string>(categories.map(item => item.key));
 
@@ -69,6 +69,13 @@ export function validateContent(content: Omit<EventContent, 'price'>): FieldErro
   if (content.url && !organizerUrl(content.url)) errors.url = 'url';
   if (!content.category || !categoryKeys.has(content.category)) errors.category = 'category';
   if (content.photo && !photoName.test(content.photo)) errors.photo = 'photoType';
+  if (content.photos !== undefined && content.photos !== null) {
+    if (!Array.isArray(content.photos) || content.photos.length > maxPhotos) {
+      errors.photos = 'photoCount';
+    } else if (content.photos.some(name => typeof name !== 'string' || !photoName.test(name))) {
+      errors.photos = 'photoType';
+    }
+  }
   return errors;
 }
 

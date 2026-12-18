@@ -18,6 +18,7 @@ export type ReportStatus = Exclude<keyof typeof pl.report.status, 'reopened'>;
 export type ReportDecision = 'confirmed' | 'rejected' | 'reopened';
 export type ReportReason = keyof typeof pl.report.reasons;
 export type Price = keyof typeof pl.price;
+export const maxPhotos = 8;
 
 export type EventContent = {
   title: string;
@@ -28,7 +29,16 @@ export type EventContent = {
   price: Price;
   amount?: string | null;
   photo?: string | null;
+  photos?: string[] | null;
 };
+
+export function photosOf(content: Pick<EventContent, 'photo' | 'photos'> | null | undefined): string[] {
+  if (!content) return [];
+  const names = Array.isArray(content.photos)
+    ? content.photos
+    : content.photo ? [content.photo] : [];
+  return [...new Set(names.filter((name): name is string => typeof name === 'string' && name.length > 0))];
+}
 
 export type EventSubmission = {
   content: EventContent;
