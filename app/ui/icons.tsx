@@ -84,6 +84,10 @@ export function UsersIcon(props: IconProps) {
   return <Svg {...props}><circle cx="9" cy="9" r="3.2" /><path d="M3.5 19.5c.6-3 2.8-4.7 5.5-4.7s4.9 1.7 5.5 4.7" /><path d="M15.5 6.4a3.2 3.2 0 0 1 0 6.1M16.5 14.9c2.1.4 3.6 2 4 4.6" /></Svg>;
 }
 
+export function UserIcon(props: IconProps) {
+  return <Svg {...props}><circle cx="12" cy="8.5" r="3.5" /><path d="M5 19.8c.7-3.4 3.3-5.3 7-5.3s6.3 1.9 7 5.3" /></Svg>;
+}
+
 export function TagIcon(props: IconProps) {
   return <Svg {...props}><path d="m4 10.5 6.5-6.5H20v9.5L13.5 20 4 10.5Z" /><circle cx="15.5" cy="8.5" r="1.2" /></Svg>;
 }
@@ -134,6 +138,10 @@ export function QueueIcon(props: IconProps) {
 
 export function ChevronRightIcon(props: IconProps) {
   return <Svg {...props}><path d="m9.5 5 7 7-7 7" /></Svg>;
+}
+
+export function ChevronDownIcon(props: IconProps) {
+  return <Svg {...props}><path d="m5 9.5 7 7 7-7" /></Svg>;
 }
 
 export function CheckIcon(props: IconProps) {

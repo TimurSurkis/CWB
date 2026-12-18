@@ -38,6 +38,16 @@ export default function AdminChrome({
   const reportsActive = pathname.startsWith('/admin/zgloszenia');
   const eventsActive = pathname.startsWith('/admin/wydarzenia');
   const publishersActive = pathname.startsWith('/admin/publikujacy');
+  const detail = /^\/admin\/[a-f0-9-]{36}$/i.test(pathname)
+    || /^\/admin\/wydarzenia\/[a-f0-9-]{36}$/i.test(pathname);
+
+  if (detail) {
+    return (
+      <div className="admin-app admin-app--detail">
+        <div className="admin-view">{children}</div>
+      </div>
+    );
+  }
 
   return (
     <div className="admin-app">

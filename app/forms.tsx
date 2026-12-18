@@ -54,20 +54,3 @@ export function CancelEvent({ action }: { action: FormAction }) {
     </details>
   );
 }
-
-export function Decision({ action }: { action: FormAction }) {
-  const [state, submit, pending] = useActionState(action, {});
-  return (
-    <form action={submit}>
-      <label>{pl.fields.reason}<textarea name="reason" maxLength={500} rows={3} /></label>
-      <Feedback error={state.error} />
-      {Object.entries(state.errors ?? {}).map(([field, error]) => (
-        <p key={field} className="error" role="alert">{pl.fields[field as keyof typeof pl.fields] ?? pl.form.place}: {pl.errors[error]}</p>
-      ))}
-      <div className="actions">
-        <button name="outcome" value="published" disabled={pending}>{pl.moderation.approve}</button>
-        <button className="secondary" name="outcome" value="rejected" disabled={pending}>{pl.moderation.reject}</button>
-      </div>
-    </form>
-  );
-}
