@@ -133,6 +133,7 @@ export const pl = {
     title: 'Widoczność wydarzeń', empty: 'Brak wydarzeń.',
     hidden: 'Ukryte', visible: 'Widoczne', unavailable: 'Upłynął okres dostępności karty.',
     hide: 'Ukryj wydarzenie', hideFromReport: 'Ukryj po tym zgłoszeniu', restore: 'Przywróć widoczność',
+    reasonRequired: 'wymagany przy ukryciu', reasonPlaceholder: 'np. Zgłoszenie narusza regulamin',
     history: 'Historia widoczności', hideDecision: 'Ukryto', restoreDecision: 'Przywrócono widoczność',
     reopen: 'Cofnij potwierdzenie naruszenia', revoked: 'Potwierdzenie naruszenia cofnięte',
   },
